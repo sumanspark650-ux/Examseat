@@ -1,7 +1,6 @@
 import React from 'react';
-import { ShieldCheck, AlertTriangle, Users, Building2, PieChart, CheckCircle2 } from 'lucide-react';
+import { ShieldCheck, AlertTriangle } from 'lucide-react';
 import { AllotmentResult } from '../types';
-import { getDepartmentColor } from '../utils/seatingAlgorithm';
 
 interface AnalyticsPanelProps {
   result: AllotmentResult;
@@ -11,141 +10,152 @@ export const AnalyticsPanel: React.FC<AnalyticsPanelProps> = ({ result }) => {
   const { metrics, roomSummaries } = result;
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-5">
-      <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+    <section className="bg-white rounded-xl border border-slate-200 p-6 space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100">
         <div>
-          <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <PieChart className="w-5 h-5 text-blue-600" />
-            Seating Optimization & Fairness Analytics
+          <h3 className="text-base font-bold text-slate-900">
+            Allocation Summary
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Statistical breakdown of multi-branch separation and room capacity efficiency.
+            Branch separation and room capacity overview across {roomSummaries.length} halls.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 text-xs font-semibold">
           {metrics.adjacentClashesCount === 0 ? (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+            <>
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              100% Anti-Cheating Isolation
-            </span>
+              <span className="text-emerald-700">Zero adjacent branch clashes</span>
+            </>
           ) : (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-200">
+            <>
               <AlertTriangle className="w-4 h-4 text-amber-600" />
-              {metrics.adjacentClashesCount} Adjacent Clashes
-            </span>
+              <span className="text-amber-800 tabular-nums">
+                {metrics.adjacentClashesCount} adjacent {metrics.adjacentClashesCount === 1 ? 'clash' : 'clashes'}
+              </span>
+            </>
           )}
         </div>
       </div>
 
-      {/* KPI Cards Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-          <div className="text-xs text-slate-500 font-medium">Total Candidates</div>
-          <div className="text-xl sm:text-2xl font-black text-slate-900 mt-1">
+      {/* Single-Row KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-100">
+        <div className="py-3 lg:py-0 lg:pr-6">
+          <div className="text-xs text-slate-500">Total Candidates</div>
+          <div className="text-2xl font-bold text-slate-900 font-mono tabular-nums mt-1">
             {metrics.totalStudents}
           </div>
-          <div className="text-[11px] text-emerald-600 font-medium mt-0.5">
-            {metrics.totalAllocated} Allocated ({metrics.unallocatedCount} unseated)
+          <div className="text-xs text-slate-500 mt-1 tabular-nums">
+            {metrics.totalAllocated} seated · {metrics.unallocatedCount} unseated
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-          <div className="text-xs text-slate-500 font-medium">Room Usable Capacity</div>
-          <div className="text-xl sm:text-2xl font-black text-slate-900 mt-1">
+        <div className="py-3 lg:py-0 lg:px-6 pl-4">
+          <div className="text-xs text-slate-500">Usable Capacity</div>
+          <div className="text-2xl font-bold text-slate-900 font-mono tabular-nums mt-1">
             {metrics.totalRoomCapacity}
           </div>
-          <div className="text-[11px] text-slate-500 font-medium mt-0.5">
-            Across {roomSummaries.length} Examination Halls
+          <div className="text-xs text-slate-500 mt-1 tabular-nums">
+            {roomSummaries.length} examination halls
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-          <div className="text-xs text-slate-500 font-medium">Overall Occupancy</div>
-          <div className="text-xl sm:text-2xl font-black text-blue-700 mt-1">
+        <div className="py-3 lg:py-0 lg:px-6">
+          <div className="text-xs text-slate-500">Overall Occupancy</div>
+          <div className="text-2xl font-bold text-blue-700 font-mono tabular-nums mt-1">
             {metrics.overallOccupancy}%
           </div>
-          <div className="text-[11px] text-slate-500 font-medium mt-0.5">
-            {metrics.totalRoomCapacity - metrics.totalAllocated} Spare seats available
+          <div className="text-xs text-slate-500 mt-1 tabular-nums">
+            {Math.max(0, metrics.totalRoomCapacity - metrics.totalAllocated)} spare seats
           </div>
         </div>
 
-        <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-          <div className="text-xs text-slate-500 font-medium">Fairness Index</div>
-          <div className="text-xl sm:text-2xl font-black text-emerald-600 mt-1">
+        <div className="py-3 lg:py-0 lg:pl-6 pl-4">
+          <div className="text-xs text-slate-500">Separation Score</div>
+          <div className="text-2xl font-bold text-emerald-700 font-mono tabular-nums mt-1">
             {metrics.fairnessScore}%
           </div>
-          <div className="text-[11px] text-emerald-700 font-medium mt-0.5">
-            Branch Separation Score
+          <div className="text-xs text-slate-500 mt-1">
+            Adjacent isolation rate
           </div>
         </div>
       </div>
 
-      {/* Room-wise Occupancy & Branch Spread */}
-      <div className="space-y-3 pt-2">
-        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-          Room Occupancy & Multi-Branch Spread
-        </h4>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {roomSummaries.map(room => (
-            <div key={room.roomId} className="p-3 rounded-xl border border-slate-200 bg-slate-50/60">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-900 mb-1">
-                <span>{room.roomName}</span>
-                <span className="text-blue-700">{room.occupancyPercentage}% Occupied</span>
-              </div>
-
-              {/* Progress bar */}
-              <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden mb-2.5">
-                <div
-                  className="h-full bg-blue-600 rounded-full transition-all"
-                  style={{ width: `${room.occupancyPercentage}%` }}
-                />
-              </div>
-
-              <div className="text-[11px] text-slate-500 flex justify-between mb-2">
-                <span>Seats Filled: <strong>{room.allocatedCount} / {room.usableSeats}</strong></span>
-              </div>
-
-              {/* Department breakdown tags */}
-              <div className="flex flex-wrap gap-1 pt-1.5 border-t border-slate-200/80">
-                {Object.keys(room.departmentCounts).map(dept => {
-                  const colors = getDepartmentColor(dept);
-                  return (
-                    <span
-                      key={dept}
-                      className={`text-[10px] px-1.5 py-0.2 rounded font-medium border ${colors.bg} ${colors.text} ${colors.border}`}
-                    >
-                      {dept.split(' ')[0]}: {room.departmentCounts[dept]}
-                    </span>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
+      {/* Room Occupancy Table */}
+      {roomSummaries.length > 0 && (
+        <div className="pt-4 border-t border-slate-100 space-y-3">
+          <h4 className="text-xs font-semibold text-slate-700">Room Distribution</h4>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500">
+                  <th className="py-2 pr-4 font-medium">Exam Hall</th>
+                  <th className="py-2 px-4 font-medium">Departments</th>
+                  <th className="py-2 px-4 font-medium text-right">Seats Filled</th>
+                  <th className="py-2 pl-4 font-medium text-right w-40">Occupancy</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {roomSummaries.map((room) => (
+                  <tr key={room.roomId} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="py-2.5 pr-4 font-semibold text-slate-900 whitespace-nowrap">
+                      {room.roomName}
+                    </td>
+                    <td className="py-2.5 px-4 text-slate-600 tabular-nums">
+                      {Object.keys(room.departmentCounts).length > 0
+                        ? Object.entries(room.departmentCounts)
+                            .map(([dept, count]) => `${dept.split(' ')[0]} ${count}`)
+                            .join(' · ')
+                        : '—'}
+                    </td>
+                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-700 whitespace-nowrap">
+                      {room.allocatedCount} / {room.usableSeats}
+                    </td>
+                    <td className="py-2.5 pl-4">
+                      <div className="flex items-center justify-end gap-2.5">
+                        <div className="w-20 h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-blue-600 rounded-full"
+                            style={{ width: `${Math.min(100, room.occupancyPercentage)}%` }}
+                          />
+                        </div>
+                        <span className="font-mono tabular-nums text-slate-700 w-9 text-right">
+                          {room.occupancyPercentage}%
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Clash Report List (if any) */}
+      {/* Clash Warnings */}
       {metrics.clashDetails.length > 0 && (
-        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
+        <div className="pt-4 border-t border-slate-100 space-y-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-amber-800">
             <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-            <span>Adjacent Branch Warnings ({metrics.clashDetails.length})</span>
+            <span>Adjacent Warnings ({metrics.clashDetails.length})</span>
           </div>
-          <p className="text-xs text-amber-800">
-            These occurred due to asymmetric student counts or compact single-hall limits:
-          </p>
-          <div className="max-h-32 overflow-y-auto space-y-1 text-xs text-amber-900 pr-1">
+          <div className="max-h-36 overflow-y-auto divide-y divide-amber-100 border border-amber-200 rounded-lg bg-amber-50/50">
             {metrics.clashDetails.map((c, i) => (
-              <div key={i} className="p-1.5 bg-white/80 rounded border border-amber-200 flex items-center justify-between text-[11px]">
-                <span><strong>{c.roomName}</strong>: {c.seatA} ↔ {c.seatB}</span>
-                <span className="font-mono text-slate-700">{c.studentA} and {c.studentB}</span>
+              <div
+                key={i}
+                className="px-3 py-2 flex items-center justify-between gap-2 text-xs text-amber-900"
+              >
+                <span>
+                  <strong>{c.roomName}</strong> · {c.seatA} and {c.seatB}
+                </span>
+                <span className="font-mono text-slate-700 tabular-nums">
+                  {c.studentA} / {c.studentB}
+                </span>
               </div>
             ))}
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 };

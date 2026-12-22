@@ -1,6 +1,6 @@
 import React from 'react';
-import { Users, Building2, Grid3X3, Search, Code2, Sparkles, Download, Calendar, Clock } from 'lucide-react';
-import { AllotmentSettings, Room, Student } from '../types';
+import { Users, Building2, Grid3X3, Search, Download, GraduationCap, LogOut, Send } from 'lucide-react';
+import { AllotmentSettings } from '../types';
 import { SmartStudentLogo } from './SmartStudentLogo';
 
 interface HeaderProps {
@@ -14,6 +14,12 @@ interface HeaderProps {
   setSettings: React.Dispatch<React.SetStateAction<AllotmentSettings>>;
   onOpenExportModal: () => void;
   onLoadSampleData: () => void;
+  userEmail?: string | null;
+  onSwitchToStudentPortal?: () => void;
+  onSignOut?: () => void;
+  onPublishAllotment?: () => void;
+  isPublishing?: boolean;
+  publishedCount?: number | null;
 }
 
 interface TabItem {
@@ -21,7 +27,6 @@ interface TabItem {
   label: string;
   icon: React.ElementType;
   count?: number;
-  badge?: string;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -31,80 +36,122 @@ export const Header: React.FC<HeaderProps> = ({
   roomsCount,
   totalRoomCapacity,
   allocatedCount,
-  settings,
-  setSettings,
   onOpenExportModal,
-  onLoadSampleData
+  userEmail,
+  onSwitchToStudentPortal,
+  onSignOut,
+  onPublishAllotment,
+  isPublishing = false,
+  publishedCount = null,
 }) => {
   const tabs: TabItem[] = [
-    { id: 'students', label: '1. Students Database', icon: Users, count: studentsCount },
-    { id: 'rooms', label: '2. Exam Rooms', icon: Building2, count: roomsCount },
-    { id: 'allotment', label: '3. Seating Engine & Map', icon: Grid3X3, badge: allocatedCount > 0 ? `${allocatedCount} Seated` : undefined },
-    { id: 'lookup', label: '4. Student Search & Slips', icon: Search }
+    { id: 'students', label: 'Students', icon: Users, count: studentsCount },
+    { id: 'rooms', label: 'Exam Rooms', icon: Building2, count: roomsCount },
+    { id: 'allotment', label: 'Seating Map', icon: Grid3X3, count: allocatedCount > 0 ? allocatedCount : undefined },
+    { id: 'lookup', label: 'Hall Locator', icon: Search },
   ];
 
   return (
-    <header className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
-      {/* Top Banner with Exam Title & Quick Details */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <SmartStudentLogo className="w-11 h-11" />
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-                ExamSeat
-              </h1>
-            </div>
-            <p className="text-xs text-slate-500 hidden sm:block">
-              Examination Seating Arrangement & Hall Management
-            </p>
+    <header className="bg-white border-b border-slate-200 sticky top-0 z-30 print:hidden">
+      {/* Primary Top Bar */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <SmartStudentLogo className="w-9 h-9 shrink-0" />
+          <div className="flex items-center gap-2.5 min-w-0">
+            <h1 className="text-lg font-bold text-slate-900 tracking-tight whitespace-nowrap shrink-0">
+              ExamSeat
+            </h1>
+            <span className="hidden md:inline text-slate-300" aria-hidden="true">/</span>
+            <span className="hidden md:inline text-xs font-medium text-slate-500 truncate">
+              Admin{userEmail ? ` · ${userEmail}` : ''}
+            </span>
           </div>
         </div>
 
-        {/* Exam Schedule Bar & Quick Actions */}
-        <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto justify-end">
+        <div className="flex items-center gap-2 shrink-0">
+          {allocatedCount > 0 && onPublishAllotment && (
+            <button
+              type="button"
+              onClick={onPublishAllotment}
+              disabled={isPublishing}
+              id="btn-publish-allotment"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-wait rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              title="Publish seating plan to Student Portal"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>
+                {isPublishing
+                  ? 'Publishing...'
+                  : publishedCount !== null
+                  ? `Republish (${publishedCount})`
+                  : 'Publish Plan'}
+              </span>
+            </button>
+          )}
           {allocatedCount > 0 && (
             <button
+              type="button"
               onClick={onOpenExportModal}
               id="btn-export-pdf-excel"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-lg shadow-xs transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Export & Print</span>
+              <span className="hidden sm:inline">Export</span>
+            </button>
+          )}
+          {onSwitchToStudentPortal && (
+            <button
+              type="button"
+              id="btn-preview-student-portal"
+              onClick={onSwitchToStudentPortal}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <GraduationCap className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Student View</span>
+            </button>
+          )}
+          {onSignOut && (
+            <button
+              type="button"
+              id="btn-admin-signout"
+              onClick={onSignOut}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-600 hover:text-rose-700 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              title="Sign Out"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Sign Out</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Navigation Tabs */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between overflow-x-auto border-t border-slate-100 scrollbar-none">
-        <nav className="flex space-x-1 sm:space-x-2 py-2">
-          {tabs.map(tab => {
+      {/* Navigation Tabs Row */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-100 flex items-center justify-between gap-4 overflow-x-auto scrollbar-none">
+        <nav className="flex items-center gap-1">
+          {tabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
               <button
+                type="button"
                 key={tab.id}
                 id={`nav-tab-${tab.id}`}
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-medium rounded-lg transition-all cursor-pointer whitespace-nowrap ${
+                className={`relative flex items-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0 border-b-2 ${
                   isActive
-                    ? 'bg-blue-50 text-blue-700 shadow-xs font-semibold'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                    ? 'border-blue-600 text-blue-700 font-semibold'
+                    : 'border-transparent text-slate-600 hover:text-slate-900 hover:border-slate-300'
                 }`}
               >
                 <Icon className={`w-4 h-4 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
                 <span>{tab.label}</span>
                 {tab.count !== undefined && (
-                  <span className={`text-xs px-1.5 py-0.5 rounded-full ${
-                    isActive ? 'bg-blue-200 text-blue-800' : 'bg-slate-200 text-slate-700'
-                  }`}>
+                  <span
+                    className={`text-xs font-mono tabular-nums ${
+                      isActive ? 'text-blue-600' : 'text-slate-400'
+                    }`}
+                  >
                     {tab.count}
-                  </span>
-                )}
-                {tab.badge && (
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold animate-pulse">
-                    {tab.badge}
                   </span>
                 )}
               </button>
@@ -112,21 +159,22 @@ export const Header: React.FC<HeaderProps> = ({
           })}
         </nav>
 
-        {/* Quick status counters */}
-        <div className="hidden lg:flex items-center gap-4 text-xs text-slate-500 py-2">
-          <div className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-blue-500"></span>
-            <span>Students: <strong className="text-slate-800">{studentsCount}</strong></span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-indigo-500"></span>
-            <span>Room Capacity: <strong className="text-slate-800">{totalRoomCapacity}</strong></span>
-          </div>
+        {/* Quiet Unboxed Summary */}
+        <div className="hidden lg:flex items-center gap-2.5 text-xs text-slate-500 tabular-nums whitespace-nowrap shrink-0">
+          <span>
+            Students <strong className="text-slate-800 font-semibold">{studentsCount}</strong>
+          </span>
+          <span aria-hidden="true" className="text-slate-300">·</span>
+          <span>
+            Capacity <strong className="text-slate-800 font-semibold">{totalRoomCapacity}</strong>
+          </span>
           {allocatedCount > 0 && (
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-              <span>Allotted: <strong className="text-emerald-700">{allocatedCount}</strong></span>
-            </div>
+            <>
+              <span aria-hidden="true" className="text-slate-300">·</span>
+              <span>
+                Seated <strong className="text-emerald-700 font-semibold">{allocatedCount}</strong>
+              </span>
+            </>
           )}
         </div>
       </div>

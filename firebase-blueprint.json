@@ -1,0 +1,494 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private profile metadata for an authenticated user (PII isolated to owner).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email address of the user.",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "Admin Record",
+      "description": "Server-managed allowlist record granting administrator privileges to a UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the admin.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email address of the admin.",
+          "maxLength": 160
+        }
+      },
+      "required": ["uid", "email"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Examination candidate record managed by admins. Students may read only the record matching their verified email.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique student document identifier.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the admin who created this record.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rollNo": {
+          "type": "string",
+          "description": "Candidate roll number or registration ID.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9._/\\- ]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Full name of the candidate.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "department": {
+          "type": "string",
+          "description": "Academic department or branch.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "subjectCode": {
+          "type": "string",
+          "description": "Examination paper or subject code.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "subjectName": {
+          "type": "string",
+          "description": "Optional full title of the subject.",
+          "maxLength": 150
+        },
+        "semester": {
+          "type": "integer",
+          "description": "Academic semester number (1 to 12)."
+        },
+        "year": {
+          "type": "integer",
+          "description": "Academic year number (1 to 8)."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Optional candidate email address (stored lowercase for student login matching).",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the student record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the student record was last updated."
+        }
+      },
+      "required": ["id", "ownerId", "rollNo", "name", "department", "subjectCode", "createdAt", "updatedAt"]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "Exam hall configuration managed by admins.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique room document identifier.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the admin who created this room.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Room or hall display name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "building": {
+          "type": "string",
+          "description": "Optional building or wing name.",
+          "maxLength": 100
+        },
+        "floor": {
+          "type": "string",
+          "description": "Optional floor label.",
+          "maxLength": 50
+        },
+        "rows": {
+          "type": "integer",
+          "description": "Number of bench rows (0 to 20)."
+        },
+        "cols": {
+          "type": "integer",
+          "description": "Number of bench columns (0 to 20)."
+        },
+        "seatsPerDesk": {
+          "type": "integer",
+          "description": "Seats per desk or bench (1 to 6)."
+        },
+        "blockedSeats": {
+          "type": "array",
+          "description": "List of blocked seat coordinate objects (max 200)."
+        },
+        "invigilatorName": {
+          "type": "string",
+          "description": "Optional invigilator name.",
+          "maxLength": 120
+        },
+        "invigilatorPhone": {
+          "type": "string",
+          "description": "Optional invigilator phone or extension (admin-only).",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the room was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the room was last updated."
+        }
+      },
+      "required": ["id", "ownerId", "name", "rows", "cols", "seatsPerDesk", "blockedSeats", "createdAt", "updatedAt"]
+    },
+    "PublishedAllocation": {
+      "title": "Published Seat Allocation",
+      "description": "Published exam seat assignment created by admins. Students can read only the allocation matching their verified email.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Allocation document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the admin who published this allocation.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "description": "Referenced Student ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Lowercase email of the assigned student for student login lookup.",
+          "maxLength": 160
+        },
+        "rollNo": {
+          "type": "string",
+          "description": "Student roll number.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "studentName": {
+          "type": "string",
+          "description": "Student full name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "department": {
+          "type": "string",
+          "description": "Student department.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "subjectCode": {
+          "type": "string",
+          "description": "Subject code.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "subjectName": {
+          "type": "string",
+          "description": "Optional subject title.",
+          "maxLength": 150
+        },
+        "roomId": {
+          "type": "string",
+          "description": "Assigned room ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomName": {
+          "type": "string",
+          "description": "Assigned room display name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "building": {
+          "type": "string",
+          "description": "Optional building name.",
+          "maxLength": 100
+        },
+        "floor": {
+          "type": "string",
+          "description": "Optional floor label.",
+          "maxLength": 50
+        },
+        "row": {
+          "type": "integer",
+          "description": "0-indexed row."
+        },
+        "col": {
+          "type": "integer",
+          "description": "0-indexed column."
+        },
+        "seatIndex": {
+          "type": "integer",
+          "description": "0-indexed seat position on bench."
+        },
+        "benchNumber": {
+          "type": "integer",
+          "description": "Human-readable bench number."
+        },
+        "seatLabel": {
+          "type": "string",
+          "description": "Seat label e.g. R1-C1-A.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "deskCode": {
+          "type": "string",
+          "description": "Desk code e.g. D-101.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "examTitle": {
+          "type": "string",
+          "description": "Exam title snapshot.",
+          "maxLength": 200
+        },
+        "examDate": {
+          "type": "string",
+          "description": "Exam date snapshot.",
+          "maxLength": 32
+        },
+        "examTime": {
+          "type": "string",
+          "description": "Exam session time snapshot.",
+          "maxLength": 80
+        },
+        "academicSession": {
+          "type": "string",
+          "description": "Academic session snapshot.",
+          "maxLength": 120
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the allotment was published."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "studentId",
+        "rollNo",
+        "studentName",
+        "department",
+        "subjectCode",
+        "roomId",
+        "roomName",
+        "row",
+        "col",
+        "seatIndex",
+        "benchNumber",
+        "seatLabel",
+        "deskCode",
+        "examTitle",
+        "examDate",
+        "examTime",
+        "academicSession",
+        "publishedAt"
+      ]
+    },
+    "ExamSettings": {
+      "title": "Exam Settings",
+      "description": "Shared examination schedule and seating strategy configuration.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the admin who updated settings.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "strategy": {
+          "type": "string",
+          "description": "Selected seating allotment strategy.",
+          "enum": [
+            "interleaved_departments",
+            "snake_zigzag",
+            "cross_subject_bench",
+            "randomized_fair",
+            "same_dept_rows",
+            "same_dept_cols",
+            "same_dept_rows_split_sides",
+            "desk_side_by_side_dept",
+            "zigzag_two_dept_desk_col",
+            "same_dept_one_by_one_col",
+            "sequential_roll"
+          ]
+        },
+        "disallowSameDeptAdjacentHorizontal": {
+          "type": "boolean",
+          "description": "Prevent same department adjacent horizontally."
+        },
+        "disallowSameDeptAdjacentVertical": {
+          "type": "boolean",
+          "description": "Prevent same department adjacent front-to-back."
+        },
+        "disallowSameDeptOnSameDesk": {
+          "type": "boolean",
+          "description": "Prevent same department on the same desk."
+        },
+        "disallowSameSubjectAdjacent": {
+          "type": "boolean",
+          "description": "Prevent same subject code adjacent."
+        },
+        "emptySeatGapColumns": {
+          "type": "boolean",
+          "description": "Leave empty gap columns."
+        },
+        "prioritizeFullRoomUsage": {
+          "type": "boolean",
+          "description": "Fill rooms sequentially before advancing."
+        },
+        "examTitle": {
+          "type": "string",
+          "description": "Examination title.",
+          "maxLength": 200
+        },
+        "examDate": {
+          "type": "string",
+          "description": "Examination date string.",
+          "maxLength": 32
+        },
+        "examTime": {
+          "type": "string",
+          "description": "Examination time or session window.",
+          "maxLength": 80
+        },
+        "academicSession": {
+          "type": "string",
+          "description": "Academic term or session label.",
+          "maxLength": 120
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when settings were last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "strategy",
+        "disallowSameDeptAdjacentHorizontal",
+        "disallowSameDeptAdjacentVertical",
+        "disallowSameDeptOnSameDesk",
+        "disallowSameSubjectAdjacent",
+        "emptySeatGapColumns",
+        "prioritizeFullRoomUsage",
+        "examTitle",
+        "examDate",
+        "examTime",
+        "academicSession",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Read-only admin role allowlist (client writes denied)."
+    },
+    "/users/{userId}/profile/info": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private profile info for signed-in users (PII isolated to owner or admin)."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Master student database. Admins have full CRUD; students can only read/list records matching their verified email."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Exam hall configurations including invigilator contact info (strictly admin-only)."
+    },
+    "/allocations/{allocationId}": {
+      "schema": { "$ref": "#/entities/PublishedAllocation" },
+      "description": "Published seat assignments. Admins have full CRUD; students can only read/list assignments matching their verified email."
+    },
+    "/settings/examConfig": {
+      "schema": { "$ref": "#/entities/ExamSettings" },
+      "description": "Exam schedule metadata and seating strategy. Admins can read/write; verified signed-in users can read schedule details."
+    }
+  }
+}

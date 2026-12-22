@@ -1,12 +1,28 @@
 import { AllotmentResult, AllotmentSettings, Room, SeatAllocation, SeatingMetrics, Student, RoomDistributionSummary } from '../types';
 
 export function calculateRoomCapacity(room: Room): { totalSeats: number; usableSeats: number } {
-  const total = room.rows * room.cols * room.seatsPerDesk;
-  const blocked = room.blockedSeats.length;
+  const total = Math.max(0, room.rows) * Math.max(0, room.cols) * Math.max(1, room.seatsPerDesk);
+  const validBlocked = new Set<string>();
+  for (const b of room.blockedSeats) {
+    if (
+      b.row >= 0 &&
+      b.row < room.rows &&
+      b.col >= 0 &&
+      b.col < room.cols &&
+      b.seatIndex >= 0 &&
+      b.seatIndex < room.seatsPerDesk
+    ) {
+      validBlocked.add(`${b.row}_${b.col}_${b.seatIndex}`);
+    }
+  }
   return {
     totalSeats: total,
-    usableSeats: Math.max(0, total - blocked)
+    usableSeats: Math.max(0, total - validBlocked.size)
   };
+}
+
+export function getSeatNumber(room: Room, row: number, col: number, seatIndex: number): number {
+  return (row * room.cols + col) * room.seatsPerDesk + seatIndex + 1;
 }
 
 export function generateSeatingAllotment(
@@ -136,8 +152,7 @@ export function generateSeatingAllotment(
             const student = chosenQueue.students.shift()!;
             seatGridMap.set(`${room.id}_${r}_${c}_${s}`, student);
 
-            const seatLetter = String.fromCharCode(65 + s);
-            const seatLabel = `R${r + 1}C${c + 1}-${seatLetter}`;
+            const seatLabel = String(getSeatNumber(room, r, c, s));
             const deskCode = `Desk ${benchNum}`;
 
             allocations.push({
@@ -206,8 +221,7 @@ export function generateSeatingAllotment(
             const student = chosenQueue.students.shift()!;
             seatGridMap.set(`${room.id}_${r}_${c}_${s}`, student);
 
-            const seatLetter = String.fromCharCode(65 + s);
-            const seatLabel = `R${r + 1}C${c + 1}-${seatLetter}`;
+            const seatLabel = String(getSeatNumber(room, r, c, s));
             const deskCode = `Desk ${benchNum}`;
 
             allocations.push({
@@ -269,8 +283,7 @@ export function generateSeatingAllotment(
             const student = leftQueue.students.shift()!;
             seatGridMap.set(`${room.id}_${r}_${c}_${s}`, student);
 
-            const seatLetter = String.fromCharCode(65 + s);
-            const seatLabel = `R${r + 1}C${c + 1}-${seatLetter}`;
+            const seatLabel = String(getSeatNumber(room, r, c, s));
             const deskCode = `Desk ${benchNum}`;
 
             allocations.push({
@@ -308,8 +321,7 @@ export function generateSeatingAllotment(
             const student = rightQueue.students.shift()!;
             seatGridMap.set(`${room.id}_${r}_${c}_${s}`, student);
 
-            const seatLetter = String.fromCharCode(65 + s);
-            const seatLabel = `R${r + 1}C${c + 1}-${seatLetter}`;
+            const seatLabel = String(getSeatNumber(room, r, c, s));
             const deskCode = `Desk ${benchNum}`;
 
             allocations.push({
@@ -376,8 +388,7 @@ export function generateSeatingAllotment(
             const student = activeQueue.students.shift()!;
             seatGridMap.set(`${room.id}_${r}_${c}_${s}`, student);
 
-            const seatLetter = String.fromCharCode(65 + s);
-            const seatLabel = `R${r + 1}C${c + 1}-${seatLetter}`;
+            const seatLabel = String(getSeatNumber(room, r, c, s));
             const deskCode = `Desk ${benchNum}`;
 
             allocations.push({
@@ -447,8 +458,7 @@ export function generateSeatingAllotment(
             const student = activeQueue.students.shift()!;
             seatGridMap.set(`${room.id}_${r}_${c}_${s}`, student);
 
-            const seatLetter = String.fromCharCode(65 + s);
-            const seatLabel = `R${r + 1}C${c + 1}-${seatLetter}`;
+            const seatLabel = String(getSeatNumber(room, r, c, s));
             const deskCode = `Desk ${benchNum}`;
 
             allocations.push({
@@ -514,8 +524,7 @@ export function generateSeatingAllotment(
             const student = activeQueue.students.shift()!;
             seatGridMap.set(`${room.id}_${r}_${c}_${s}`, student);
 
-            const seatLetter = String.fromCharCode(65 + s);
-            const seatLabel = `R${r + 1}C${c + 1}-${seatLetter}`;
+            const seatLabel = String(getSeatNumber(room, r, c, s));
             const deskCode = `Desk ${benchNum}`;
 
             allocations.push({
@@ -629,8 +638,7 @@ export function generateSeatingAllotment(
 
             seatGridMap.set(`${room.id}_${r}_${c}_${s}`, student);
 
-            const seatLetter = String.fromCharCode(65 + s);
-            const seatLabel = `R${r + 1}C${c + 1}-${seatLetter}`;
+            const seatLabel = String(getSeatNumber(room, r, c, s));
             const deskCode = `Desk ${benchNum}`;
 
             allocations.push({
@@ -796,9 +804,8 @@ export function generateSeatingAllotment(
 
         seatGridMap.set(`${room.id}_${pos.row}_${pos.col}_${pos.seatIndex}`, student);
 
-        // Desk and Seat label formatting
-        const seatLetter = String.fromCharCode(65 + pos.seatIndex); // A, B, C...
-        const seatLabel = `R${pos.row + 1}C${pos.col + 1}-${seatLetter}`;
+        // Desk and sequential Seat Number formatting (1, 2, 3, 4, 5, ...)
+        const seatLabel = String(getSeatNumber(room, pos.row, pos.col, pos.seatIndex));
         const deskCode = `Desk ${pos.benchNumber}`;
 
         allocations.push({

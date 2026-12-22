@@ -106,48 +106,46 @@ export const AllotmentControls: React.FC<AllotmentControlsProps> = ({
   ];
 
   return (
-    <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
-            <Cpu className="w-5 h-5 text-blue-600" />
-            Seating Arrangement Optimization Engine
+          <h2 className="text-base sm:text-lg font-bold text-slate-900">
+            Seating Arrangement Engine
           </h2>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Select allocation strategy and configure anti-malpractice separation rules.
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5 tabular-nums">
+            Select an allocation strategy for {totalStudents} candidates across {totalCapacity} usable seats.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            onClick={() => onGenerate()}
-            disabled={!canGenerate || isGenerating}
-            id="btn-generate-allotment-main"
-            className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm shadow-md transition-all cursor-pointer ${
-              !canGenerate
-                ? 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none'
-                : isGenerating
-                ? 'bg-blue-400 text-white cursor-wait'
-                : 'bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white hover:shadow-lg'
-            }`}
-          >
-            {isGenerating ? (
-              <>
-                <RefreshCw className="w-4 h-4 animate-spin" />
-                <span>Optimizing Seating Plan...</span>
-              </>
-            ) : (
-              <>
-                <Sparkles className="w-4 h-4 text-amber-300" />
-                <span>⚡ Generate Fair Seating Plan</span>
-              </>
-            )}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => onGenerate()}
+          disabled={!canGenerate || isGenerating}
+          id="btn-generate-allotment-main"
+          className={`inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg font-semibold text-sm transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            !canGenerate
+              ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+              : isGenerating
+              ? 'bg-blue-500 text-white cursor-wait'
+              : 'bg-blue-600 hover:bg-blue-700 text-white'
+          }`}
+        >
+          {isGenerating ? (
+            <>
+              <RefreshCw className="w-4 h-4 animate-spin" />
+              <span>Generating Plan...</span>
+            </>
+          ) : (
+            <>
+              <Sparkles className="w-4 h-4" />
+              <span>Generate Seating Plan</span>
+            </>
+          )}
+        </button>
       </div>
 
       {/* Strategy Grid Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 items-stretch">
         {strategies.map(s => {
           const isSelected = settings.strategy === s.id;
           const Icon = s.icon;
@@ -178,24 +176,24 @@ export const AllotmentControls: React.FC<AllotmentControlsProps> = ({
                   }
                 }
               }}
-              className={`p-3.5 rounded-xl text-left border transition-all cursor-pointer flex flex-col justify-between ${
+              className={`p-4 rounded-xl text-left border transition-colors cursor-pointer flex flex-col justify-between ${
                 isSelected
-                  ? 'bg-blue-50/80 border-blue-500 ring-2 ring-blue-500/20 shadow-xs'
-                  : 'bg-slate-50 border-slate-200 hover:bg-slate-100 hover:border-slate-300'
+                  ? 'bg-blue-50/70 border-blue-600'
+                  : 'bg-white border-slate-200 hover:bg-slate-50 hover:border-slate-300'
               }`}
             >
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <div className={`p-2 rounded-lg ${isSelected ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-700'}`}>
+                <div className="flex items-center justify-between mb-3">
+                  <div className={`p-2 rounded-lg ${isSelected ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>
                     <Icon className="w-4 h-4" />
                   </div>
                   {isSelected && (
-                    <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-blue-200 text-blue-800">
-                      Active
+                    <span className="text-[11px] font-semibold text-blue-700">
+                      Selected
                     </span>
                   )}
                 </div>
-                <div className="text-xs sm:text-sm font-bold text-slate-900 mb-1">
+                <div className="text-sm font-semibold text-slate-900 mb-1 leading-snug">
                   {s.title}
                 </div>
                 <p className="text-xs text-slate-500 leading-relaxed">

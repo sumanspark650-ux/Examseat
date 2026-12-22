@@ -6,7 +6,7 @@ import { AllotmentResult } from '../types';
 export function exportToCSV(result: AllotmentResult, filename = 'exam_seating_allotment.csv') {
   if (!result.allocations.length) return;
 
-  const headers = ['Room Name', 'Desk/Bench', 'Seat Label', 'Roll Number', 'Student Name', 'Department', 'Subject Code', 'Subject Name', 'Semester'];
+  const headers = ['Room Name', 'Desk/Bench', 'Seat No.', 'Roll Number', 'Student Name', 'Department', 'Subject Code', 'Subject Name', 'Semester'];
   const rows = result.allocations.map(a => [
     `"${a.roomName}"`,
     `"${a.deskCode}"`,
@@ -38,7 +38,7 @@ export function exportToExcel(result: AllotmentResult, filename = 'exam_seating_
   const masterData = result.allocations.map(a => ({
     'Room Name': a.roomName,
     'Desk': a.deskCode,
-    'Seat Label': a.seatLabel,
+    'Seat No.': a.seatLabel,
     'Roll Number': a.student.rollNo,
     'Student Name': a.student.name,
     'Department': a.student.department,
@@ -56,7 +56,7 @@ export function exportToExcel(result: AllotmentResult, filename = 'exam_seating_
       .filter(a => a.roomName === roomName)
       .map(a => ({
         'Desk': a.deskCode,
-        'Seat Label': a.seatLabel,
+        'Seat No.': a.seatLabel,
         'Roll Number': a.student.rollNo,
         'Student Name': a.student.name,
         'Department': a.student.department,
@@ -121,7 +121,7 @@ export function generateNoticeBoardPDF(result: AllotmentResult) {
 
     autoTable(doc, {
       startY: currentY,
-      head: [['#', 'Seat', 'Roll Number', 'Student Name', 'Department', 'Subject']],
+      head: [['#', 'Seat No.', 'Roll Number', 'Student Name', 'Department', 'Subject']],
       body: tableData,
       theme: 'grid',
       headStyles: { fillColor: [41, 72, 152], textColor: 255 },
@@ -166,7 +166,7 @@ export function generateInvigilatorSheetPDF(result: AllotmentResult) {
 
     autoTable(doc, {
       startY: 33,
-      head: [['#', 'Seat', 'Roll No', 'Candidate Name', 'Subject', 'Attendance Status', 'Candidate Signature']],
+      head: [['#', 'Seat No.', 'Roll No', 'Candidate Name', 'Subject', 'Attendance Status', 'Candidate Signature']],
       body: tableData,
       theme: 'grid',
       headStyles: { fillColor: [50, 50, 50], textColor: 255 },

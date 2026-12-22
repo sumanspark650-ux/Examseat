@@ -1,0 +1,363 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    // Bootstrapped admin (verified email match) OR server-provisioned /admins/{uid} doc
+    function isAdmin() {
+      return isVerified() && (
+        ('email' in request.auth.token && request.auth.token.email is string && request.auth.token.email.lower() == 'suman1123as@gmail.com')
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidEmail(val) {
+      return val is string && val.size() <= 160 && (val.size() == 0 || val.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$'));
+    }
+
+    function isValidStrategy(val) {
+      return val is string && val in [
+        'interleaved_departments',
+        'snake_zigzag',
+        'cross_subject_bench',
+        'randomized_fair',
+        'same_dept_rows',
+        'same_dept_cols',
+        'same_dept_rows_split_sides',
+        'desk_side_by_side_dept',
+        'zigzag_two_dept_desk_col',
+        'same_dept_one_by_one_col',
+        'sequential_roll'
+      ];
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() <= 120
+        && isValidEmail(data.email)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudent(data, studentId) {
+      return data.keys().hasAll(['id', 'ownerId', 'rollNo', 'name', 'department', 'subjectCode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'rollNo', 'name', 'department', 'subjectCode', 'subjectName', 'semester', 'year', 'email', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == studentId
+        && isValidId(data.ownerId)
+        && data.rollNo is string && data.rollNo.size() >= 1 && data.rollNo.size() <= 64 && data.rollNo.matches('^[a-zA-Z0-9._/\\- ]+$')
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 100
+        && data.subjectCode is string && data.subjectCode.size() >= 1 && data.subjectCode.size() <= 40
+        && (!('subjectName' in data) || (data.subjectName is string && data.subjectName.size() <= 150))
+        && (!('semester' in data) || (data.semester is int && data.semester >= 1 && data.semester <= 12))
+        && (!('year' in data) || (data.year is int && data.year >= 1 && data.year <= 8))
+        && (!('email' in data) || isValidEmail(data.email))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoom(data, roomId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'rows', 'cols', 'seatsPerDesk', 'blockedSeats', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'building', 'floor', 'rows', 'cols', 'seatsPerDesk', 'blockedSeats', 'invigilatorName', 'invigilatorPhone', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == roomId
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && (!('building' in data) || (data.building is string && data.building.size() <= 100))
+        && (!('floor' in data) || (data.floor is string && data.floor.size() <= 50))
+        && data.rows is int && data.rows >= 0 && data.rows <= 20
+        && data.cols is int && data.cols >= 0 && data.cols <= 20
+        && data.seatsPerDesk is int && data.seatsPerDesk >= 1 && data.seatsPerDesk <= 6
+        && data.blockedSeats is list && data.blockedSeats.size() <= 200
+        && (data.blockedSeats.size() == 0 || data.blockedSeats[0] is map)
+        && (!('invigilatorName' in data) || (data.invigilatorName is string && data.invigilatorName.size() <= 120))
+        && (!('invigilatorPhone' in data) || (data.invigilatorPhone is string && data.invigilatorPhone.size() <= 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAllocation(data, allocationId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'studentId', 'rollNo', 'studentName', 'department',
+          'subjectCode', 'roomId', 'roomName', 'row', 'col', 'seatIndex',
+          'benchNumber', 'seatLabel', 'deskCode', 'examTitle', 'examDate',
+          'examTime', 'academicSession', 'publishedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'studentId', 'studentEmail', 'rollNo', 'studentName',
+          'department', 'subjectCode', 'subjectName', 'roomId', 'roomName',
+          'building', 'floor', 'row', 'col', 'seatIndex', 'benchNumber',
+          'seatLabel', 'deskCode', 'examTitle', 'examDate', 'examTime',
+          'academicSession', 'publishedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == allocationId
+        && isValidId(data.ownerId)
+        && isValidId(data.studentId)
+        && (!('studentEmail' in data) || isValidEmail(data.studentEmail))
+        && data.rollNo is string && data.rollNo.size() >= 1 && data.rollNo.size() <= 64
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 100
+        && data.subjectCode is string && data.subjectCode.size() >= 1 && data.subjectCode.size() <= 40
+        && (!('subjectName' in data) || (data.subjectName is string && data.subjectName.size() <= 150))
+        && isValidId(data.roomId)
+        && data.roomName is string && data.roomName.size() >= 1 && data.roomName.size() <= 120
+        && (!('building' in data) || (data.building is string && data.building.size() <= 100))
+        && (!('floor' in data) || (data.floor is string && data.floor.size() <= 50))
+        && data.row is int && data.row >= 0 && data.row <= 20
+        && data.col is int && data.col >= 0 && data.col <= 20
+        && data.seatIndex is int && data.seatIndex >= 0 && data.seatIndex <= 6
+        && data.benchNumber is int && data.benchNumber >= 1 && data.benchNumber <= 500
+        && data.seatLabel is string && data.seatLabel.size() >= 1 && data.seatLabel.size() <= 40
+        && data.deskCode is string && data.deskCode.size() >= 1 && data.deskCode.size() <= 40
+        && data.examTitle is string && data.examTitle.size() <= 200
+        && data.examDate is string && data.examDate.size() <= 32
+        && data.examTime is string && data.examTime.size() <= 80
+        && data.academicSession is string && data.academicSession.size() <= 120
+        && data.publishedAt is timestamp;
+    }
+
+    function isValidExamSettings(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'strategy',
+          'disallowSameDeptAdjacentHorizontal',
+          'disallowSameDeptAdjacentVertical',
+          'disallowSameDeptOnSameDesk',
+          'disallowSameSubjectAdjacent',
+          'emptySeatGapColumns',
+          'prioritizeFullRoomUsage',
+          'examTitle',
+          'examDate',
+          'examTime',
+          'academicSession',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'strategy',
+          'disallowSameDeptAdjacentHorizontal',
+          'disallowSameDeptAdjacentVertical',
+          'disallowSameDeptOnSameDesk',
+          'disallowSameSubjectAdjacent',
+          'emptySeatGapColumns',
+          'prioritizeFullRoomUsage',
+          'examTitle',
+          'examDate',
+          'examTime',
+          'academicSession',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidStrategy(data.strategy)
+        && data.disallowSameDeptAdjacentHorizontal is bool
+        && data.disallowSameDeptAdjacentVertical is bool
+        && data.disallowSameDeptOnSameDesk is bool
+        && data.disallowSameSubjectAdjacent is bool
+        && data.emptySeatGapColumns is bool
+        && data.prioritizeFullRoomUsage is bool
+        && data.examTitle is string && data.examTitle.size() <= 200
+        && data.examDate is string && data.examDate.size() <= 32
+        && data.examTime is string && data.examTime.size() <= 80
+        && data.academicSession is string && data.academicSession.size() <= 120
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Admin Allowlist (Read-Only from Client) ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow write: if false;
+    }
+
+    // --- Private User Profiles (PII Isolated to Owner or Admin) ---
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /profile/info {
+        allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+        allow create: if isValidId(userId)
+          && isOwner(userId)
+          && isValidUserProfile(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isOwner(userId)
+          && isValidUserProfile(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+        allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // --- Master Student Database ---
+    // Admins: full CRUD. Students: read/list ONLY their own record matching verified email.
+    match /students/{studentId} {
+      allow get: if isValidId(studentId)
+        && isVerified()
+        && (
+          isAdmin()
+          || (resource != null && existing().email == request.auth.token.email.lower())
+        );
+
+      allow list: if isVerified()
+        && (
+          isAdmin()
+          || resource.data.email == request.auth.token.email.lower()
+        );
+
+      allow create: if isValidId(studentId)
+        && isAdmin()
+        && isValidStudent(incoming(), studentId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(studentId)
+        && isAdmin()
+        && isValidStudent(incoming(), studentId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'rollNo', 'name', 'department', 'subjectCode', 'subjectName', 'semester', 'year', 'email', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(studentId) && isAdmin();
+    }
+
+    // --- Exam Room Configurations (Admin-Only; protects invigilator phone PII) ---
+    match /rooms/{roomId} {
+      allow get: if isValidId(roomId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(roomId)
+        && isAdmin()
+        && isValidRoom(incoming(), roomId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(roomId)
+        && isAdmin()
+        && isValidRoom(incoming(), roomId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'building', 'floor', 'rows', 'cols', 'seatsPerDesk', 'blockedSeats', 'invigilatorName', 'invigilatorPhone', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(roomId) && isAdmin();
+    }
+
+    // --- Published Seat Allocations ---
+    // Admins: full CRUD. Students: read/list ONLY their own seat matching verified email.
+    match /allocations/{allocationId} {
+      allow get: if isValidId(allocationId)
+        && isVerified()
+        && (
+          isAdmin()
+          || (resource != null && existing().studentEmail == request.auth.token.email.lower())
+        );
+
+      allow list: if isVerified()
+        && (
+          isAdmin()
+          || resource.data.studentEmail == request.auth.token.email.lower()
+        );
+
+      allow create: if isValidId(allocationId)
+        && isAdmin()
+        && isValidAllocation(incoming(), allocationId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().publishedAt == request.time;
+
+      allow update: if isValidId(allocationId)
+        && isAdmin()
+        && isValidAllocation(incoming(), allocationId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().publishedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'studentId', 'studentEmail', 'rollNo', 'studentName', 'department',
+          'subjectCode', 'subjectName', 'roomId', 'roomName', 'building',
+          'floor', 'row', 'col', 'seatIndex', 'benchNumber', 'seatLabel',
+          'deskCode', 'examTitle', 'examDate', 'examTime', 'academicSession',
+          'publishedAt'
+        ]);
+
+      allow delete: if isValidId(allocationId) && isAdmin();
+    }
+
+    // --- Exam Schedule & Strategy Config ---
+    // Admins: read/write. Verified signed-in students: read-only schedule metadata.
+    match /settings/examConfig {
+      allow get: if isVerified();
+
+      allow create: if isAdmin()
+        && isValidExamSettings(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidExamSettings(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'strategy',
+          'disallowSameDeptAdjacentHorizontal',
+          'disallowSameDeptAdjacentVertical',
+          'disallowSameDeptOnSameDesk',
+          'disallowSameSubjectAdjacent',
+          'emptySeatGapColumns',
+          'prioritizeFullRoomUsage',
+          'examTitle',
+          'examDate',
+          'examTime',
+          'academicSession',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin();
+    }
+  }
+}
