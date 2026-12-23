@@ -366,7 +366,7 @@ export default function App() {
     );
   }
 
-  if (!user) {
+  if (!user || (portalMode === 'admin' && !isAdmin)) {
     return <LoginPortal />;
   }
 

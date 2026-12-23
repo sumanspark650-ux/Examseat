@@ -1,10 +1,230 @@
-import React from 'react';
-import { ShieldCheck, GraduationCap, AlertCircle, ArrowRight, Loader2, Lock } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  GraduationCap,
+  Loader2,
+  Lock,
+  ShieldCheck,
+} from 'lucide-react';
 import { SmartStudentLogo } from './SmartStudentLogo';
 import { useFirebase } from '../contexts/FirebaseContext';
 
 export const LoginPortal: React.FC = () => {
-  const { signInAsAdmin, signInAsStudent, isSigningIn, authError, clearAuthError } = useFirebase();
+  const {
+    signInAsAdminWithCredentials,
+    sendAdminPasswordReset,
+    signInAsStudent,
+    isSigningIn,
+    authError,
+    clearAuthError,
+  } = useFirebase();
+
+  const [showAdminLoginPage, setShowAdminLoginPage] = useState(false);
+  const [adminUserId, setAdminUserId] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
+
+  const openAdminLoginPage = () => {
+    clearAuthError();
+    setResetNotice(null);
+    setShowAdminLoginPage(true);
+  };
+
+  const closeAdminLoginPage = () => {
+    clearAuthError();
+    setResetNotice(null);
+    setAdminPassword('');
+    setShowPassword(false);
+    setShowAdminLoginPage(false);
+  };
+
+  const handleAdminSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setResetNotice(null);
+    await signInAsAdminWithCredentials(adminUserId, adminPassword);
+  };
+
+  const handleResetPassword = async () => {
+    setResetNotice(null);
+    const sent = await sendAdminPasswordReset(adminUserId);
+    if (sent) {
+      setResetNotice(
+        'If an account exists for this email, a password setup/reset link has been sent to your inbox. Check spam if needed, or use Google Sign-In below.'
+      );
+    }
+  };
+
+  if (showAdminLoginPage) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex flex-col justify-center items-center px-4 py-12">
+        <div className="max-w-md w-full space-y-6">
+          <button
+            type="button"
+            id="btn-back-to-portal"
+            onClick={closeAdminLoginPage}
+            disabled={isSigningIn}
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back to Portal</span>
+          </button>
+
+          <div className="bg-white rounded-2xl border border-slate-200 p-8 space-y-6">
+            <div className="text-center space-y-3">
+              <div className="flex justify-center">
+                <SmartStudentLogo className="w-11 h-11" />
+              </div>
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 mb-1">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Authorized Admin Access Only</span>
+                </div>
+                <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
+                  Admin Login
+                </h1>
+                <p className="text-sm text-slate-500 mt-1">
+                  Enter your Admin User ID and password to open the Admin Console.
+                </p>
+              </div>
+            </div>
+
+            {authError && (
+              <div className="bg-rose-50 border border-rose-200 rounded-xl p-3.5 flex items-start justify-between gap-2.5 text-xs text-rose-800">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <span>{authError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={clearAuthError}
+                  className="text-rose-600 hover:text-rose-800 font-semibold shrink-0 cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            {resetNotice && (
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex items-start justify-between gap-2.5 text-xs text-emerald-800">
+                <div className="flex items-start gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>{resetNotice}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setResetNotice(null)}
+                  className="text-emerald-700 hover:text-emerald-900 font-semibold shrink-0 cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
+
+            <form onSubmit={handleAdminSubmit} className="space-y-4" autoComplete="on">
+              <div>
+                <label
+                  htmlFor="input-admin-user-id"
+                  className="block text-xs font-semibold text-slate-700 mb-1.5"
+                >
+                  User ID (Email)
+                </label>
+                <input
+                  id="input-admin-user-id"
+                  name="username"
+                  type="email"
+                  required
+                  autoFocus
+                  autoComplete="username"
+                  value={adminUserId}
+                  onChange={(e) => {
+                    setAdminUserId(e.target.value);
+                    if (authError) clearAuthError();
+                    if (resetNotice) setResetNotice(null);
+                  }}
+                  placeholder="sumanspark650@gmail.com"
+                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label
+                    htmlFor="input-admin-password"
+                    className="block text-xs font-semibold text-slate-700"
+                  >
+                    Password
+                  </label>
+                  <button
+                    type="button"
+                    id="btn-reset-admin-password"
+                    onClick={() => void handleResetPassword()}
+                    disabled={isSigningIn}
+                    className="text-xs font-medium text-blue-600 hover:text-blue-700 disabled:opacity-50 cursor-pointer"
+                  >
+                    Forgot / Set Password?
+                  </button>
+                </div>
+                <div className="relative">
+                  <input
+                    id="input-admin-password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    autoComplete="current-password"
+                    value={adminPassword}
+                    onChange={(e) => {
+                      setAdminPassword(e.target.value);
+                      if (authError) clearAuthError();
+                    }}
+                    placeholder="Enter your password"
+                    className="w-full pl-3.5 pr-10 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                id="btn-submit-admin-login"
+                disabled={isSigningIn}
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-wait transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {isSigningIn ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Signing in...</span>
+                  </>
+                ) : (
+                  <>
+                    <Lock className="w-4 h-4" />
+                    <span>Sign In as Admin</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+            </form>
+          </div>
+
+          <p className="text-center text-xs text-slate-400">
+            Email &amp; Password only · Authorized Admin account required
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center items-center px-4 py-12">
@@ -70,22 +290,13 @@ export const LoginPortal: React.FC = () => {
             <button
               type="button"
               id="btn-login-admin"
-              onClick={signInAsAdmin}
+              onClick={openAdminLoginPage}
               disabled={isSigningIn}
-              className="mt-8 w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 disabled:cursor-wait transition-colors cursor-pointer whitespace-nowrap"
+              className="mt-8 w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
             >
-              {isSigningIn ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Signing in...</span>
-                </>
-              ) : (
-                <>
-                  <Lock className="w-4 h-4" />
-                  <span>Continue as Admin</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
+              <Lock className="w-4 h-4" />
+              <span>Continue as Admin</span>
+              <ArrowRight className="w-4 h-4" />
             </button>
           </div>
 

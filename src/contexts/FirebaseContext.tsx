@@ -1,7 +1,19 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
+import {
+  onAuthStateChanged,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  User,
+} from 'firebase/auth';
 import { auth, googleProvider } from '../firebase';
-import { checkIsAdmin, upsertUserProfile } from '../services/firestoreService';
+import {
+  BOOTSTRAPPED_ADMIN_EMAIL,
+  checkIsAdmin,
+  upsertUserProfile,
+} from '../services/firestoreService';
 
 export type PortalMode = 'admin' | 'student';
 
@@ -15,6 +27,8 @@ interface FirebaseContextValue {
   authError: string | null;
   clearAuthError: () => void;
   signInAsAdmin: () => Promise<void>;
+  signInAsAdminWithCredentials: (userId: string, password: string) => Promise<void>;
+  sendAdminPasswordReset: (userId: string) => Promise<boolean>;
   signInAsStudent: () => Promise<void>;
   switchPortalMode: (mode: PortalMode) => void;
   signOutUser: () => Promise<void>;
@@ -46,8 +60,26 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setRoleLoading(true);
 
     try {
-      // 1. Always determine role first so profile sync issues can never block admin access
-      const adminStatus = await checkIsAdmin(nextUser);
+      // 1. Refresh user state when signing in to the Admin Portal so newly verified emails unlock immediately
+      const emailLower = (nextUser.email || '').toLowerCase();
+      const targetPref =
+        preferredPortalRef.current ||
+        (localStorage.getItem(PORTAL_PREF_KEY) as PortalMode | null);
+
+      if (targetPref === 'admin' && emailLower === BOOTSTRAPPED_ADMIN_EMAIL && !nextUser.emailVerified) {
+        try {
+          await nextUser.reload();
+          await nextUser.getIdToken(true);
+        } catch (reloadErr) {
+          console.warn('Could not refresh auth state:', reloadErr);
+        }
+      }
+
+      const activeUser = auth.currentUser || nextUser;
+      setUser(activeUser);
+
+      // Determine role first so profile sync issues can never block admin access
+      const adminStatus = await checkIsAdmin(activeUser);
       setIsAdmin(adminStatus);
 
       const savedPref =
@@ -56,12 +88,32 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         (adminStatus ? 'admin' : 'student');
       preferredPortalRef.current = null;
 
-      if (savedPref === 'admin' && !adminStatus) {
-        setPortalMode('student');
-        localStorage.setItem(PORTAL_PREF_KEY, 'student');
-        setAuthError(
-          `Your account (${nextUser.email || 'signed-in user'}) does not have Admin access. You have been signed into the Student Portal instead.`
-        );
+      if (savedPref === 'admin' && adminStatus) {
+        setAuthError(null);
+        setPortalMode('admin');
+        localStorage.setItem(PORTAL_PREF_KEY, 'admin');
+      } else if (savedPref === 'admin' && !adminStatus) {
+        // Never send an Admin sign-in attempt into the Student Portal
+        if (!activeUser.emailVerified && emailLower === BOOTSTRAPPED_ADMIN_EMAIL) {
+          try {
+            await sendEmailVerification(activeUser);
+            setAuthError(
+              `A verification link has been sent to ${activeUser.email}. Open that link in your email inbox once, then click Continue as Admin and sign in again to open the Admin Portal.`
+            );
+          } catch {
+            setAuthError(
+              `Please verify ${activeUser.email} in your email inbox before opening the Admin Portal, then sign in again.`
+            );
+          }
+        } else {
+          setAuthError(
+            `Only ${BOOTSTRAPPED_ADMIN_EMAIL} can access the Admin Portal. Signed out of ${activeUser.email || 'this account'}.`
+          );
+        }
+        localStorage.removeItem(PORTAL_PREF_KEY);
+        setPortalMode(null);
+        await signOut(auth);
+        return;
       } else {
         setPortalMode(savedPref);
         localStorage.setItem(PORTAL_PREF_KEY, savedPref);
@@ -127,6 +179,94 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   };
 
+  const signInAsAdminWithCredentials = async (userId: string, password: string) => {
+    const email = userId.trim().toLowerCase();
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      setAuthError('Please enter a valid Admin User ID (email address).');
+      return;
+    }
+    if (email !== BOOTSTRAPPED_ADMIN_EMAIL) {
+      setAuthError(
+        `Only the authorized Admin account (${BOOTSTRAPPED_ADMIN_EMAIL}) is allowed to sign in here.`
+      );
+      return;
+    }
+    if (!password) {
+      setAuthError('Please enter your admin password.');
+      return;
+    }
+
+    setAuthError(null);
+    setIsSigningIn(true);
+    preferredPortalRef.current = 'admin';
+    localStorage.setItem(PORTAL_PREF_KEY, 'admin');
+    try {
+      const cred = await signInWithEmailAndPassword(auth, email, password);
+      await cred.user.reload();
+      await cred.user.getIdToken(true);
+    } catch (err: unknown) {
+      preferredPortalRef.current = null;
+      const code = (err as { code?: string })?.code;
+      if (
+        code === 'auth/invalid-credential' ||
+        code === 'auth/wrong-password' ||
+        code === 'auth/user-not-found'
+      ) {
+        setAuthError(
+          'Invalid Admin password. Make sure this password is set for sumanspark650@gmail.com in Firebase Console (or click "Forgot / Set Password?" to create/reset it).'
+        );
+      } else if (code === 'auth/invalid-email') {
+        setAuthError('Please enter a valid email address as the Admin User ID.');
+      } else if (code === 'auth/operation-not-allowed') {
+        setAuthError(
+          'Email/Password sign-in is not enabled yet in Firebase Console. Enable it under Authentication → Sign-in method, or use Google Sign-In below.'
+        );
+      } else if (code === 'auth/too-many-requests') {
+        setAuthError('Too many failed sign-in attempts. Please wait a moment and try again.');
+      } else if (code === 'auth/network-request-failed') {
+        setAuthError('Network error while signing in. Check your connection and try again.');
+      } else {
+        setAuthError(err instanceof Error ? err.message : 'Unable to sign in with User ID and password.');
+      }
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  const sendAdminPasswordReset = async (userId: string): Promise<boolean> => {
+    const email = userId.trim().toLowerCase();
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      setAuthError('Enter your Admin User ID (email address) first, then click Forgot / Set Password.');
+      return false;
+    }
+    if (email !== BOOTSTRAPPED_ADMIN_EMAIL) {
+      setAuthError(
+        `Password reset is restricted to the authorized Admin account (${BOOTSTRAPPED_ADMIN_EMAIL}).`
+      );
+      return false;
+    }
+    setAuthError(null);
+    setIsSigningIn(true);
+    try {
+      await sendPasswordResetEmail(auth, email);
+      return true;
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code;
+      if (code === 'auth/invalid-email') {
+        setAuthError('Please enter a valid email address as the Admin User ID.');
+      } else if (code === 'auth/too-many-requests') {
+        setAuthError('Too many requests. Please wait a moment and try again.');
+      } else if (code === 'auth/network-request-failed') {
+        setAuthError('Network error while sending the reset email. Check your connection and try again.');
+      } else {
+        setAuthError(err instanceof Error ? err.message : 'Unable to send password reset email.');
+      }
+      return false;
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
   const switchPortalMode = (mode: PortalMode) => {
     if (mode === 'admin' && !isAdmin) {
       setAuthError('Admin privileges are required to access the Admin Dashboard.');
@@ -162,6 +302,8 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         authError,
         clearAuthError: () => setAuthError(null),
         signInAsAdmin: () => signInWithPortal('admin'),
+        signInAsAdminWithCredentials,
+        sendAdminPasswordReset,
         signInAsStudent: () => signInWithPortal('student'),
         switchPortalMode,
         signOutUser,

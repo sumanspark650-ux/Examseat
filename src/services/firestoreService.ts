@@ -29,7 +29,7 @@ import {
   validateAndSanitizeStudent,
 } from '../utils/validation';
 
-export const BOOTSTRAPPED_ADMIN_EMAIL = 'suman1123as@gmail.com';
+export const BOOTSTRAPPED_ADMIN_EMAIL = 'sumanspark650@gmail.com';
 const MAX_STUDENT_FETCH = 500;
 const MAX_ROOM_FETCH = 100;
 const MAX_ALLOC_FETCH = 500;
@@ -66,16 +66,7 @@ export interface PublishedSeatRecord extends PublicSeatRecord {
 
 export async function checkIsAdmin(user: User): Promise<boolean> {
   if (!user.emailVerified) return false;
-  if ((user.email || '').toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL) {
-    return true;
-  }
-  const path = `admins/${user.uid}`;
-  try {
-    const snap = await getDoc(doc(db, 'admins', user.uid));
-    return snap.exists();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, path);
-  }
+  return (user.email || '').toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL;
 }
 
 export async function upsertUserProfile(user: User): Promise<void> {

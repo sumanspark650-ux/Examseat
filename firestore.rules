@@ -28,12 +28,12 @@ service cloud.firestore {
       return isVerified() && request.auth.uid == userId;
     }
 
-    // Bootstrapped admin (verified email match) OR server-provisioned /admins/{uid} doc
+    // Strictly restricted to the single verified Admin email
     function isAdmin() {
-      return isVerified() && (
-        ('email' in request.auth.token && request.auth.token.email is string && request.auth.token.email.lower() == 'suman1123as@gmail.com')
-        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-      );
+      return isVerified()
+        && 'email' in request.auth.token
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'sumanspark650@gmail.com';
     }
 
     function incoming() {
