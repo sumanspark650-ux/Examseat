@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Search, MapPin, Clock, Calendar, Printer } from 'lucide-react';
 import { AllotmentResult, Room, SeatAllocation } from '../types';
-import { getSeatNumber } from '../utils/seatingAlgorithm';
+import { getDeskNumber, getSeatNumber } from '../utils/seatingAlgorithm';
 
 interface StudentLookupProps {
   result: AllotmentResult;
@@ -286,7 +286,7 @@ export const StudentLookup: React.FC<StudentLookupProps> = ({
                       Array.from({ length: activeRoom.cols }).map((_, c) => {
                         const isStudentDesk =
                           r === selectedAllocation.row && c === selectedAllocation.col;
-                        const deskNum = r * activeRoom.cols + c + 1;
+                        const deskNum = getDeskNumber(activeRoom, r, c);
 
                         return (
                           <div

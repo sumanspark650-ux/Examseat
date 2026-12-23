@@ -21,6 +21,10 @@ export function calculateRoomCapacity(room: Room): { totalSeats: number; usableS
   };
 }
 
+export function getDeskNumber(room: Room, row: number, col: number): number {
+  return col * room.rows + row + 1;
+}
+
 export function getSeatNumber(room: Room, row: number, col: number, seatIndex: number): number {
   return (col * room.rows + row) * room.seatsPerDesk + seatIndex + 1;
 }
@@ -138,7 +142,7 @@ export function generateSeatingAllotment(
         deptCycleIdx++;
 
         for (let c = 0; c < room.cols; c++) {
-          const benchNum = r * room.cols + c + 1;
+          const benchNum = getDeskNumber(room, r, c);
           for (let s = 0; s < room.seatsPerDesk; s++) {
             if (isBlocked(room, r, c, s)) continue;
 
@@ -207,7 +211,7 @@ export function generateSeatingAllotment(
         deptCycleIdx++;
 
         for (let r = 0; r < room.rows; r++) {
-          const benchNum = r * room.cols + c + 1;
+          const benchNum = getDeskNumber(room, r, c);
           for (let s = 0; s < room.seatsPerDesk; s++) {
             if (isBlocked(room, r, c, s)) continue;
 
@@ -270,7 +274,7 @@ export function generateSeatingAllotment(
       for (let r = 0; r < room.rows; r++) {
         // Left Side of the classroom (columns 0 to midCol - 1)
         for (let c = 0; c < midCol; c++) {
-          const benchNum = r * room.cols + c + 1;
+          const benchNum = getDeskNumber(room, r, c);
           for (let s = 0; s < room.seatsPerDesk; s++) {
             if (isBlocked(room, r, c, s)) continue;
 
@@ -308,7 +312,7 @@ export function generateSeatingAllotment(
 
         // Right Side of the classroom (columns midCol to room.cols - 1)
         for (let c = midCol; c < room.cols; c++) {
-          const benchNum = r * room.cols + c + 1;
+          const benchNum = getDeskNumber(room, r, c);
           for (let s = 0; s < room.seatsPerDesk; s++) {
             if (isBlocked(room, r, c, s)) continue;
 
@@ -368,7 +372,7 @@ export function generateSeatingAllotment(
 
       for (let c = 0; c < room.cols; c++) {
         for (let r = 0; r < room.rows; r++) {
-          const benchNum = r * room.cols + c + 1;
+          const benchNum = getDeskNumber(room, r, c);
           for (let s = 0; s < room.seatsPerDesk; s++) {
             if (isBlocked(room, r, c, s)) continue;
 
@@ -435,7 +439,7 @@ export function generateSeatingAllotment(
 
       for (let c = 0; c < room.cols; c++) {
         for (let r = 0; r < room.rows; r++) {
-          const benchNum = r * room.cols + c + 1;
+          const benchNum = getDeskNumber(room, r, c);
           for (let s = 0; s < room.seatsPerDesk; s++) {
             if (isBlocked(room, r, c, s)) continue;
 
@@ -504,7 +508,7 @@ export function generateSeatingAllotment(
 
       for (let c = 0; c < room.cols; c++) {
         for (let r = 0; r < room.rows; r++) {
-          const benchNum = r * room.cols + c + 1;
+          const benchNum = getDeskNumber(room, r, c);
           for (let s = 0; s < room.seatsPerDesk; s++) {
             if (isBlocked(room, r, c, s)) continue;
 
@@ -582,7 +586,7 @@ export function generateSeatingAllotment(
 
       for (let r = 0; r < room.rows; r++) {
         for (let c = 0; c < room.cols; c++) {
-          const benchNum = r * room.cols + c + 1;
+          const benchNum = getDeskNumber(room, r, c);
           const deskChosenSubjects = new Set<string>();
           const deskChosenDepts = new Set<string>();
 
@@ -695,7 +699,7 @@ export function generateSeatingAllotment(
         for (const c of colIndices) {
           for (let s = 0; s < room.seatsPerDesk; s++) {
             if (!isBlocked(room, r, c, s)) {
-              seatSequence.push({ row: r, col: c, seatIndex: s, benchNumber: (r * room.cols + c + 1) });
+              seatSequence.push({ row: r, col: c, seatIndex: s, benchNumber: getDeskNumber(room, r, c) });
             }
           }
           currentBench++;
@@ -707,7 +711,7 @@ export function generateSeatingAllotment(
         for (let r = 0; r < room.rows; r++) {
           for (let s = 0; s < room.seatsPerDesk; s++) {
             if (!isBlocked(room, r, c, s)) {
-              seatSequence.push({ row: r, col: c, seatIndex: s, benchNumber: (r * room.cols + c + 1) });
+              seatSequence.push({ row: r, col: c, seatIndex: s, benchNumber: getDeskNumber(room, r, c) });
             }
           }
         }

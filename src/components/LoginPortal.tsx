@@ -103,11 +103,11 @@ export const LoginPortal: React.FC = () => {
 
               <h2 className="text-xl font-bold text-slate-900">Student Login</h2>
               <p className="text-sm text-slate-500 mt-2 leading-relaxed">
-                Sign in with your registered Google email to view only your assigned exam hall, desk code, bench number, and printable seating pass.
+                Sign in with Google to view your assigned exam hall, desk code, bench number, seat number, and printable hall ticket.
               </p>
 
               <div className="mt-6 pt-5 border-t border-slate-100 space-y-2.5 text-xs text-slate-600">
-                <p>Private access restricted strictly to your own seat record</p>
+                <p>Search by roll number, name, department, room, or seat number</p>
                 <p>Clear hall, building, floor, row, column, and seat coordinates</p>
                 <p>One-click printable exam hall ticket and schedule details</p>
               </div>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { AllotmentResult, Room, SeatAllocation } from '../types';
-import { getDepartmentColor, getSeatNumber } from '../utils/seatingAlgorithm';
+import { getDepartmentColor, getDeskNumber, getSeatNumber } from '../utils/seatingAlgorithm';
 import { Building2, ArrowLeftRight, MapPin, X } from 'lucide-react';
 
 interface RoomVisualizerProps {
@@ -225,7 +225,7 @@ export const RoomVisualizer: React.FC<RoomVisualizerProps> = ({
           >
             {Array.from({ length: activeRoom.rows }).map((_, r) =>
               Array.from({ length: activeRoom.cols }).map((_, c) => {
-                const deskNumber = r * activeRoom.cols + c + 1;
+                const deskNumber = getDeskNumber(activeRoom, r, c);
                 return (
                   <div
                     key={`${r}_${c}`}
