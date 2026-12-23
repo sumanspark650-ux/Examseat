@@ -21,6 +21,7 @@ import {
   fetchRoomsAdmin,
   fetchStudentsAdmin,
   publishAllocations,
+  PublicSeatRecord,
   saveExamSettings,
   updateStudent,
   upsertRoom,
@@ -63,6 +64,7 @@ export default function App() {
   const [isPublishing, setIsPublishing] = useState(false);
   const [publishedCount, setPublishedCount] = useState<number | null>(null);
   const [planDirty, setPlanDirty] = useState(false);
+  const [studentSessionSeat, setStudentSessionSeat] = useState<PublicSeatRecord | null>(null);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const toastTimerRef = useRef<number | null>(null);
@@ -367,7 +369,15 @@ export default function App() {
   }
 
   if (!user || (portalMode === 'admin' && !isAdmin)) {
-    return <LoginPortal />;
+    if (studentSessionSeat) {
+      return (
+        <StudentPortalView
+          initialSelectedSeatId={studentSessionSeat.id}
+          onGuestSignOut={() => setStudentSessionSeat(null)}
+        />
+      );
+    }
+    return <LoginPortal onStudentLoginSuccess={(seat) => setStudentSessionSeat(seat)} />;
   }
 
   if (portalMode === 'student' || !isAdmin) {

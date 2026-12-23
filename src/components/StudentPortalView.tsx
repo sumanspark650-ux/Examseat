@@ -24,6 +24,8 @@ import { SmartStudentLogo } from './SmartStudentLogo';
 
 interface StudentPortalViewProps {
   justPublishedCount?: number | null;
+  initialSelectedSeatId?: string | null;
+  onGuestSignOut?: () => void;
 }
 
 function formatPortalError(err: unknown, fallback: string): string {
@@ -163,10 +165,12 @@ const HallTicketCard: React.FC<{ seat: PublicSeatRecord }> = ({ seat }) => (
 
 export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
   justPublishedCount = null,
+  initialSelectedSeatId = null,
+  onGuestSignOut,
 }) => {
   const { user, isAdmin, switchPortalMode, signOutUser, authError, clearAuthError } = useFirebase();
   const [allocations, setAllocations] = useState<PublicSeatRecord[]>([]);
-  const [selectedSeatId, setSelectedSeatId] = useState<string | null>(null);
+  const [selectedSeatId, setSelectedSeatId] = useState<string | null>(initialSelectedSeatId);
   const [searchQuery, setSearchQuery] = useState('');
   const [roomFilter, setRoomFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
@@ -192,7 +196,11 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
         const publicSeats = await fetchPublicAllotments();
         setAllocations(publicSeats);
         setSelectedSeatId((prev) =>
-          prev && publicSeats.some((s) => s.id === prev) ? prev : publicSeats[0]?.id || null
+          prev && publicSeats.some((s) => s.id === prev)
+            ? prev
+            : initialSelectedSeatId && publicSeats.some((s) => s.id === initialSelectedSeatId)
+            ? initialSelectedSeatId
+            : publicSeats[0]?.id || null
         );
       }
     } catch (err) {
@@ -200,7 +208,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [isAdmin, user]);
+  }, [isAdmin, user, initialSelectedSeatId]);
 
   useEffect(() => {
     void loadData();
@@ -268,7 +276,13 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
             <button
               type="button"
               id="btn-student-signout"
-              onClick={signOutUser}
+              onClick={() => {
+                if (onGuestSignOut && !user) {
+                  onGuestSignOut();
+                } else {
+                  void signOutUser();
+                }
+              }}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
             >
               <LogOut className="w-3.5 h-3.5" />
