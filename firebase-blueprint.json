@@ -240,6 +240,20 @@
           "description": "Lowercase email of the assigned student for student login lookup.",
           "maxLength": 160
         },
+        "rollKey": {
+          "type": "string",
+          "description": "Normalized lowercase roll number slug used for exact-match seat claim lookups.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "claimedByUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student who claimed this seat.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "rollNo": {
           "type": "string",
           "description": "Student roll number.",
@@ -463,6 +477,205 @@
         "academicSession",
         "updatedAt"
       ]
+    },
+    "PublicAllocation": {
+      "title": "Public Seat Allocation",
+      "description": "Non-PII published exam seat chart entry (no email, phone, or UID exposure) readable on the Student Login page and Student Portal.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Allocation document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the admin who published this allocation.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rollNo": {
+          "type": "string",
+          "description": "Student roll number.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "studentName": {
+          "type": "string",
+          "description": "Student name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "department": {
+          "type": "string",
+          "description": "Student department.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "subjectCode": {
+          "type": "string",
+          "description": "Subject code.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "subjectName": {
+          "type": "string",
+          "description": "Optional subject title.",
+          "maxLength": 150
+        },
+        "roomId": {
+          "type": "string",
+          "description": "Assigned room ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomName": {
+          "type": "string",
+          "description": "Assigned room display name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "building": {
+          "type": "string",
+          "description": "Optional building name.",
+          "maxLength": 100
+        },
+        "floor": {
+          "type": "string",
+          "description": "Optional floor label.",
+          "maxLength": 50
+        },
+        "row": {
+          "type": "integer",
+          "description": "0-indexed row."
+        },
+        "col": {
+          "type": "integer",
+          "description": "0-indexed column."
+        },
+        "seatIndex": {
+          "type": "integer",
+          "description": "0-indexed seat position on bench."
+        },
+        "benchNumber": {
+          "type": "integer",
+          "description": "Human-readable bench number."
+        },
+        "seatLabel": {
+          "type": "string",
+          "description": "Column-based sequential seat number e.g. 1, 2, 3, 4.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "deskCode": {
+          "type": "string",
+          "description": "Desk code e.g. D-101.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "examTitle": {
+          "type": "string",
+          "description": "Exam title snapshot.",
+          "maxLength": 200
+        },
+        "examDate": {
+          "type": "string",
+          "description": "Exam date snapshot.",
+          "maxLength": 32
+        },
+        "examTime": {
+          "type": "string",
+          "description": "Exam session time snapshot.",
+          "maxLength": 80
+        },
+        "academicSession": {
+          "type": "string",
+          "description": "Academic session snapshot.",
+          "maxLength": 120
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the allotment was published."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "rollNo",
+        "studentName",
+        "department",
+        "subjectCode",
+        "roomId",
+        "roomName",
+        "row",
+        "col",
+        "seatIndex",
+        "benchNumber",
+        "seatLabel",
+        "deskCode",
+        "examTitle",
+        "examDate",
+        "examTime",
+        "academicSession",
+        "publishedAt"
+      ]
+    },
+    "SeatClaim": {
+      "title": "Seat Claim Index",
+      "description": "Non-PII point-lookup index mapping a normalized roll number key to a published allocation ID so verified students can atomically claim an unlinked seat.",
+      "type": "object",
+      "properties": {
+        "rollKey": {
+          "type": "string",
+          "description": "Normalized lowercase roll number slug.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the admin who published this seat claim entry.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "allocationId": {
+          "type": "string",
+          "description": "Referenced PublishedAllocation document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "description": "Referenced Student document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "isClaimed": {
+          "type": "boolean",
+          "description": "Whether this seat is already linked to a student email account."
+        },
+        "claimedByUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student who claimed this seat.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the claim record was last updated."
+        }
+      },
+      "required": ["rollKey", "ownerId", "allocationId", "studentId", "isClaimed", "updatedAt"]
     }
   },
   "firestore": {
@@ -484,7 +697,15 @@
     },
     "/allocations/{allocationId}": {
       "schema": { "$ref": "#/entities/PublishedAllocation" },
-      "description": "Published seat assignments. Admins have full CRUD; students can only read/list assignments matching their verified email."
+      "description": "Published seat assignments. Admins have full CRUD; students can only read/list assignments matching their verified email or atomically claim an unlinked seat matching their seatClaims entry."
+    },
+    "/publicAllotments/{allocationId}": {
+      "schema": { "$ref": "#/entities/PublicAllocation" },
+      "description": "Non-PII published exam seat chart (no emails/phones) readable on the Student Login page and Student Portal; strictly admin-writable."
+    },
+    "/seatClaims/{rollKey}": {
+      "schema": { "$ref": "#/entities/SeatClaim" },
+      "description": "Non-PII exact-match lookup index for students to claim an unlinked published exam seat by roll number (list denied)."
     },
     "/settings/examConfig": {
       "schema": { "$ref": "#/entities/ExamSettings" },

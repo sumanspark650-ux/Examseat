@@ -3,6 +3,7 @@ import { AllotmentSettings, AllotmentStrategy, BlockedSeat, Room, Student } from
 // Constants synchronized verbatim with firebase-blueprint.json
 export const BLUEPRINT_LIMITS = {
   id: { minLength: 1, maxLength: 128, pattern: /^[a-zA-Z0-9_-]+$/ },
+  rollKey: { minLength: 1, maxLength: 64, pattern: /^[a-z0-9_-]+$/ },
   displayName: { maxLength: 120 },
   email: { maxLength: 160, pattern: /^[^@\s]+@[^@\s]+\.[^@\s]+$/ },
   student: {
@@ -70,6 +71,15 @@ export function sanitizeId(raw: string, prefix = 'rec'): string {
 export function sanitizeRollNo(raw: string): string {
   const trimmed = raw.trim().replace(/[^a-zA-Z0-9._/\- ]/g, '-').slice(0, BLUEPRINT_LIMITS.student.rollNo.maxLength);
   return trimmed;
+}
+
+export function toRollKey(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, BLUEPRINT_LIMITS.rollKey.maxLength);
 }
 
 export function sanitizeEmail(raw?: string): string | undefined {
@@ -208,6 +218,8 @@ export interface PublishedAllocationPayload {
   ownerId: string;
   studentId: string;
   studentEmail?: string;
+  rollKey?: string;
+  claimedByUid?: string;
   rollNo: string;
   studentName: string;
   department: string;
@@ -277,10 +289,65 @@ export function sanitizeAllocationForFirestore(
 
   const email = sanitizeEmail(input.studentEmail);
   if (email) payload.studentEmail = email;
+  const rollKey = toRollKey(payload.rollNo);
+  if (rollKey && BLUEPRINT_LIMITS.rollKey.pattern.test(rollKey)) payload.rollKey = rollKey;
   if (input.subjectName) payload.subjectName = truncate(input.subjectName, BLUEPRINT_LIMITS.student.subjectName.maxLength);
   if (input.building) payload.building = truncate(input.building, BLUEPRINT_LIMITS.room.building.maxLength);
   if (input.floor) payload.floor = truncate(input.floor, BLUEPRINT_LIMITS.room.floor.maxLength);
 
+  return payload;
+}
+
+export interface PublicAllocationPayload {
+  id: string;
+  ownerId: string;
+  rollNo: string;
+  studentName: string;
+  department: string;
+  subjectCode: string;
+  subjectName?: string;
+  roomId: string;
+  roomName: string;
+  building?: string;
+  floor?: string;
+  row: number;
+  col: number;
+  seatIndex: number;
+  benchNumber: number;
+  seatLabel: string;
+  deskCode: string;
+  examTitle: string;
+  examDate: string;
+  examTime: string;
+  academicSession: string;
+}
+
+export function sanitizePublicAllocationForFirestore(
+  source: PublishedAllocationPayload
+): PublicAllocationPayload {
+  const payload: PublicAllocationPayload = {
+    id: source.id,
+    ownerId: source.ownerId,
+    rollNo: source.rollNo,
+    studentName: source.studentName,
+    department: source.department,
+    subjectCode: source.subjectCode,
+    roomId: source.roomId,
+    roomName: source.roomName,
+    row: source.row,
+    col: source.col,
+    seatIndex: source.seatIndex,
+    benchNumber: source.benchNumber,
+    seatLabel: source.seatLabel,
+    deskCode: source.deskCode,
+    examTitle: source.examTitle,
+    examDate: source.examDate,
+    examTime: source.examTime,
+    academicSession: source.academicSession,
+  };
+  if (source.subjectName) payload.subjectName = source.subjectName;
+  if (source.building) payload.building = source.building;
+  if (source.floor) payload.floor = source.floor;
   return payload;
 }
 

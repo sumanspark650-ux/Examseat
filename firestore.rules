@@ -20,6 +20,10 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidRollKey(val) {
+      return val is string && val.size() >= 1 && val.size() <= 64 && val.matches('^[a-z0-9_\\-]+$');
+    }
+
     function isOwner(userId) {
       return isVerified() && request.auth.uid == userId;
     }
@@ -119,17 +123,19 @@ service cloud.firestore {
           'examTime', 'academicSession', 'publishedAt'
         ])
         && data.keys().hasOnly([
-          'id', 'ownerId', 'studentId', 'studentEmail', 'rollNo', 'studentName',
-          'department', 'subjectCode', 'subjectName', 'roomId', 'roomName',
-          'building', 'floor', 'row', 'col', 'seatIndex', 'benchNumber',
-          'seatLabel', 'deskCode', 'examTitle', 'examDate', 'examTime',
-          'academicSession', 'publishedAt'
+          'id', 'ownerId', 'studentId', 'studentEmail', 'rollKey', 'claimedByUid',
+          'rollNo', 'studentName', 'department', 'subjectCode', 'subjectName',
+          'roomId', 'roomName', 'building', 'floor', 'row', 'col', 'seatIndex',
+          'benchNumber', 'seatLabel', 'deskCode', 'examTitle', 'examDate',
+          'examTime', 'academicSession', 'publishedAt'
         ])
         && isValidId(data.id)
         && data.id == allocationId
         && isValidId(data.ownerId)
         && isValidId(data.studentId)
         && (!('studentEmail' in data) || isValidEmail(data.studentEmail))
+        && (!('rollKey' in data) || isValidRollKey(data.rollKey))
+        && (!('claimedByUid' in data) || isValidId(data.claimedByUid))
         && data.rollNo is string && data.rollNo.size() >= 1 && data.rollNo.size() <= 64
         && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
         && data.department is string && data.department.size() >= 1 && data.department.size() <= 100
@@ -150,6 +156,57 @@ service cloud.firestore {
         && data.examTime is string && data.examTime.size() <= 80
         && data.academicSession is string && data.academicSession.size() <= 120
         && data.publishedAt is timestamp;
+    }
+
+    function isValidPublicAllocation(data, allocationId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'rollNo', 'studentName', 'department',
+          'subjectCode', 'roomId', 'roomName', 'row', 'col', 'seatIndex',
+          'benchNumber', 'seatLabel', 'deskCode', 'examTitle', 'examDate',
+          'examTime', 'academicSession', 'publishedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'rollNo', 'studentName', 'department', 'subjectCode',
+          'subjectName', 'roomId', 'roomName', 'building', 'floor', 'row', 'col',
+          'seatIndex', 'benchNumber', 'seatLabel', 'deskCode', 'examTitle',
+          'examDate', 'examTime', 'academicSession', 'publishedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == allocationId
+        && isValidId(data.ownerId)
+        && data.rollNo is string && data.rollNo.size() >= 1 && data.rollNo.size() <= 64
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 100
+        && data.subjectCode is string && data.subjectCode.size() >= 1 && data.subjectCode.size() <= 40
+        && (!('subjectName' in data) || (data.subjectName is string && data.subjectName.size() <= 150))
+        && isValidId(data.roomId)
+        && data.roomName is string && data.roomName.size() >= 1 && data.roomName.size() <= 120
+        && (!('building' in data) || (data.building is string && data.building.size() <= 100))
+        && (!('floor' in data) || (data.floor is string && data.floor.size() <= 50))
+        && data.row is int && data.row >= 0 && data.row <= 20
+        && data.col is int && data.col >= 0 && data.col <= 20
+        && data.seatIndex is int && data.seatIndex >= 0 && data.seatIndex <= 6
+        && data.benchNumber is int && data.benchNumber >= 1 && data.benchNumber <= 500
+        && data.seatLabel is string && data.seatLabel.size() >= 1 && data.seatLabel.size() <= 40
+        && data.deskCode is string && data.deskCode.size() >= 1 && data.deskCode.size() <= 40
+        && data.examTitle is string && data.examTitle.size() <= 200
+        && data.examDate is string && data.examDate.size() <= 32
+        && data.examTime is string && data.examTime.size() <= 80
+        && data.academicSession is string && data.academicSession.size() <= 120
+        && data.publishedAt is timestamp;
+    }
+
+    function isValidSeatClaim(data, rollKey) {
+      return data.keys().hasAll(['rollKey', 'ownerId', 'allocationId', 'studentId', 'isClaimed', 'updatedAt'])
+        && data.keys().hasOnly(['rollKey', 'ownerId', 'allocationId', 'studentId', 'isClaimed', 'claimedByUid', 'updatedAt'])
+        && isValidRollKey(data.rollKey)
+        && data.rollKey == rollKey
+        && isValidId(data.ownerId)
+        && isValidId(data.allocationId)
+        && isValidId(data.studentId)
+        && data.isClaimed is bool
+        && (!('claimedByUid' in data) || isValidId(data.claimedByUid))
+        && data.updatedAt is timestamp;
     }
 
     function isValidExamSettings(data) {
@@ -290,7 +347,9 @@ service cloud.firestore {
     }
 
     // --- Published Seat Allocations ---
-    // Admins: full CRUD. Students: read/list ONLY their own seat matching verified email.
+    // Admins: full CRUD.
+    // Students: read/list ONLY their own seat matching verified email;
+    //           may atomically claim an unlinked seat matching seatClaims/{rollKey}.
     match /allocations/{allocationId} {
       allow get: if isValidId(allocationId)
         && isVerified()
@@ -312,20 +371,108 @@ service cloud.firestore {
         && incoming().publishedAt == request.time;
 
       allow update: if isValidId(allocationId)
-        && isAdmin()
+        && isVerified()
         && isValidAllocation(incoming(), allocationId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && (
+          // Tier 1: Admin updates any allowed fields
+          (
+            isAdmin()
+            && incoming().publishedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'studentId', 'studentEmail', 'rollKey', 'claimedByUid', 'rollNo',
+              'studentName', 'department', 'subjectCode', 'subjectName', 'roomId',
+              'roomName', 'building', 'floor', 'row', 'col', 'seatIndex',
+              'benchNumber', 'seatLabel', 'deskCode', 'examTitle', 'examDate',
+              'examTime', 'academicSession', 'publishedAt'
+            ])
+          )
+          // Tier 2: Verified student atomically claims an unlinked seat via seatClaims/{rollKey}
+          || (
+            (!('studentEmail' in existing()) || existing().studentEmail == '')
+            && ('rollKey' in existing()) && existing().rollKey is string
+            && incoming().publishedAt == existing().publishedAt
+            && incoming().studentEmail == request.auth.token.email.lower()
+            && incoming().claimedByUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['studentEmail', 'claimedByUid'])
+            && get(/databases/$(database)/documents/seatClaims/$(existing().rollKey)).data.isClaimed == false
+            && getAfter(/databases/$(database)/documents/seatClaims/$(existing().rollKey)).data.isClaimed == true
+            && getAfter(/databases/$(database)/documents/seatClaims/$(existing().rollKey)).data.claimedByUid == request.auth.uid
+            && getAfter(/databases/$(database)/documents/seatClaims/$(existing().rollKey)).data.allocationId == allocationId
+          )
+        );
+
+      allow delete: if isValidId(allocationId) && isAdmin();
+    }
+
+    // --- Non-PII Public Seat Allotment Board (Student Login Page & Student Portal) ---
+    // Contains NO student emails or phone numbers. Strictly admin-writable.
+    match /publicAllotments/{allocationId} {
+      allow get: if isValidId(allocationId);
+      allow list: if true;
+
+      allow create: if isValidId(allocationId)
+        && isAdmin()
+        && isValidPublicAllocation(incoming(), allocationId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().publishedAt == request.time;
+
+      allow update: if isValidId(allocationId)
+        && isAdmin()
+        && isValidPublicAllocation(incoming(), allocationId)
         && incoming().id == existing().id
         && incoming().ownerId == existing().ownerId
         && incoming().publishedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'studentId', 'studentEmail', 'rollNo', 'studentName', 'department',
-          'subjectCode', 'subjectName', 'roomId', 'roomName', 'building',
-          'floor', 'row', 'col', 'seatIndex', 'benchNumber', 'seatLabel',
-          'deskCode', 'examTitle', 'examDate', 'examTime', 'academicSession',
-          'publishedAt'
+          'rollNo', 'studentName', 'department', 'subjectCode', 'subjectName',
+          'roomId', 'roomName', 'building', 'floor', 'row', 'col', 'seatIndex',
+          'benchNumber', 'seatLabel', 'deskCode', 'examTitle', 'examDate',
+          'examTime', 'academicSession', 'publishedAt'
         ]);
 
       allow delete: if isValidId(allocationId) && isAdmin();
+    }
+
+    // --- Non-PII Seat Claim Lookup Index (Point Lookup Only for Students) ---
+    match /seatClaims/{rollKey} {
+      allow get: if isValidRollKey(rollKey) && isVerified();
+      allow list: if isAdmin();
+
+      allow create: if isValidRollKey(rollKey)
+        && isAdmin()
+        && isValidSeatClaim(incoming(), rollKey)
+        && incoming().ownerId == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidRollKey(rollKey)
+        && isVerified()
+        && isValidSeatClaim(incoming(), rollKey)
+        && incoming().rollKey == existing().rollKey
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 1: Admin manages claim state
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'allocationId', 'studentId', 'isClaimed', 'claimedByUid', 'updatedAt'
+            ])
+          )
+          // Tier 2: Verified student atomically claims an unclaimed roll number
+          || (
+            existing().isClaimed == false
+            && incoming().isClaimed == true
+            && incoming().claimedByUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'isClaimed', 'claimedByUid', 'updatedAt'
+            ])
+            && getAfter(/databases/$(database)/documents/allocations/$(existing().allocationId)).data.studentEmail == request.auth.token.email.lower()
+            && getAfter(/databases/$(database)/documents/allocations/$(existing().allocationId)).data.claimedByUid == request.auth.uid
+          )
+        );
+
+      allow delete: if isValidRollKey(rollKey) && isAdmin();
     }
 
     // --- Exam Schedule & Strategy Config ---

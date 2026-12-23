@@ -20,9 +20,12 @@ import { AllotmentResult, AllotmentSettings, Room, Student } from '../types';
 import {
   BLUEPRINT_LIMITS,
   sanitizeAllocationForFirestore,
+  sanitizeEmail,
   sanitizeId,
+  sanitizePublicAllocationForFirestore,
   sanitizeRoomForFirestore,
   sanitizeSettingsForFirestore,
+  toRollKey,
   validateAndSanitizeStudent,
 } from '../utils/validation';
 
@@ -32,10 +35,8 @@ const MAX_ROOM_FETCH = 100;
 const MAX_ALLOC_FETCH = 500;
 const BATCH_CHUNK_SIZE = 400;
 
-export interface PublishedSeatRecord {
+export interface PublicSeatRecord {
   id: string;
-  studentId: string;
-  studentEmail?: string;
   rollNo: string;
   studentName: string;
   department: string;
@@ -55,6 +56,12 @@ export interface PublishedSeatRecord {
   examDate: string;
   examTime: string;
   academicSession: string;
+}
+
+export interface PublishedSeatRecord extends PublicSeatRecord {
+  studentId: string;
+  studentEmail?: string;
+  rollKey?: string;
 }
 
 export async function checkIsAdmin(user: User): Promise<boolean> {
@@ -213,6 +220,50 @@ export async function updateStudent(uid: string, student: Student): Promise<Stud
       email: payload.email !== undefined ? payload.email : deleteField(),
       updatedAt: serverTimestamp(),
     });
+
+    // Keep any already-published allocation and seatClaim entry in sync with the new email
+    const allocId = sanitizeId(`alloc_${payload.id}`, 'alloc');
+    const allocRef = doc(db, 'allocations', allocId);
+    const allocSnap = await getDoc(allocRef);
+    if (allocSnap.exists()) {
+      const allocData = allocSnap.data();
+      const batch = writeBatch(db);
+      const claimKey = typeof allocData.rollKey === 'string' && BLUEPRINT_LIMITS.rollKey.pattern.test(allocData.rollKey)
+        ? allocData.rollKey
+        : toRollKey(String(allocData.rollNo ?? payload.rollNo));
+      const hasValidClaimKey = Boolean(claimKey && BLUEPRINT_LIMITS.rollKey.pattern.test(claimKey));
+
+      batch.update(allocRef, {
+        studentEmail: payload.email !== undefined ? payload.email : deleteField(),
+        claimedByUid: deleteField(),
+        ...(hasValidClaimKey ? { rollKey: claimKey } : {}),
+        publishedAt: serverTimestamp(),
+      });
+      if (hasValidClaimKey) {
+        const claimRef = doc(db, 'seatClaims', claimKey);
+        const claimSnap = await getDoc(claimRef);
+        if (claimSnap.exists()) {
+          batch.update(claimRef, {
+            allocationId: allocId,
+            studentId: payload.id,
+            isClaimed: Boolean(payload.email),
+            claimedByUid: deleteField(),
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          batch.set(claimRef, {
+            rollKey: claimKey,
+            ownerId: uid,
+            allocationId: allocId,
+            studentId: payload.id,
+            isClaimed: Boolean(payload.email),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+      await batch.commit();
+    }
+
     return {
       id: payload.id,
       rollNo: payload.rollNo,
@@ -426,8 +477,19 @@ export async function publishAllocations(
   const roomMap = new Map(rooms.map((r) => [r.id, r]));
 
   try {
-    // Delete previous published allocations so stale seats do not persist
+    // Delete previous published allocations so stale seats do not persist,
+    // while preserving any student-linked email/UID already claimed on active records.
     const existingSnap = await getDocs(query(collection(db, 'allocations'), limit(MAX_ALLOC_FETCH)));
+    const existingLinksById = new Map<string, { studentEmail?: string; claimedByUid?: string }>();
+    for (const d of existingSnap.docs) {
+      const data = d.data();
+      const email = typeof data.studentEmail === 'string' ? sanitizeEmail(data.studentEmail) : undefined;
+      const claimedByUid = typeof data.claimedByUid === 'string' ? data.claimedByUid : undefined;
+      if (email) {
+        existingLinksById.set(d.id, { studentEmail: email, claimedByUid });
+      }
+    }
+
     const newIds = new Set(result.allocations.map((a) => sanitizeId(`alloc_${a.studentId}`, 'alloc')));
     const toDelete = existingSnap.docs.filter((d) => !newIds.has(d.id));
 
@@ -443,11 +505,14 @@ export async function publishAllocations(
     const payloads = result.allocations.map((a) => {
       const room = roomMap.get(a.roomId);
       const docId = sanitizeId(`alloc_${a.studentId}`, 'alloc');
-      return sanitizeAllocationForFirestore(
+      const existingLink = existingLinksById.get(docId);
+      const rosterEmail = sanitizeEmail(a.student.email);
+      const effectiveEmail = rosterEmail || existingLink?.studentEmail;
+      const payload = sanitizeAllocationForFirestore(
         {
           id: docId,
           studentId: a.studentId,
-          studentEmail: a.student.email,
+          studentEmail: effectiveEmail,
           rollNo: a.student.rollNo,
           studentName: a.student.name,
           department: a.student.department,
@@ -467,10 +532,50 @@ export async function publishAllocations(
         result.settings,
         uid
       );
+      if (existingLink?.claimedByUid && effectiveEmail === existingLink.studentEmail) {
+        payload.claimedByUid = existingLink.claimedByUid;
+      }
+      return payload;
     });
 
-    for (let i = 0; i < payloads.length; i += BATCH_CHUNK_SIZE) {
-      const chunk = payloads.slice(i, i + BATCH_CHUNK_SIZE);
+    // Clean up stale publicAllotments entries
+    const existingPublicSnap = await getDocs(
+      query(collection(db, 'publicAllotments'), limit(MAX_ALLOC_FETCH))
+    );
+    const stalePublic = existingPublicSnap.docs.filter((d) => !newIds.has(d.id));
+    for (let i = 0; i < stalePublic.length; i += BATCH_CHUNK_SIZE) {
+      const chunk = stalePublic.slice(i, i + BATCH_CHUNK_SIZE);
+      const batch = writeBatch(db);
+      for (const d of chunk) {
+        batch.delete(d.ref);
+      }
+      await batch.commit();
+    }
+
+    // Clean up stale seatClaims entries that are no longer part of the published plan
+    const activeRollKeys = new Set(
+      payloads
+        .map((p) => p.rollKey)
+        .filter((k): k is string => Boolean(k && BLUEPRINT_LIMITS.rollKey.pattern.test(k)))
+    );
+    const existingClaimsSnap = await getDocs(
+      query(collection(db, 'seatClaims'), limit(MAX_ALLOC_FETCH))
+    );
+    const staleClaims = existingClaimsSnap.docs.filter((d) => !activeRollKeys.has(d.id));
+    for (let i = 0; i < staleClaims.length; i += BATCH_CHUNK_SIZE) {
+      const chunk = staleClaims.slice(i, i + BATCH_CHUNK_SIZE);
+      const batch = writeBatch(db);
+      for (const d of chunk) {
+        batch.delete(d.ref);
+      }
+      await batch.commit();
+    }
+
+    // Write allocations + non-PII publicAllotments + seatClaims (150 triples = max 450 writes/batch)
+    const TRIPLE_CHUNK_SIZE = 150;
+    const writtenRollKeys = new Set<string>();
+    for (let i = 0; i < payloads.length; i += TRIPLE_CHUNK_SIZE) {
+      const chunk = payloads.slice(i, i + TRIPLE_CHUNK_SIZE);
       const batch = writeBatch(db);
       for (const payload of chunk) {
         const ref = doc(db, 'allocations', payload.id);
@@ -478,6 +583,31 @@ export async function publishAllocations(
           ...payload,
           publishedAt: serverTimestamp(),
         });
+
+        const publicPayload = sanitizePublicAllocationForFirestore(payload);
+        const publicRef = doc(db, 'publicAllotments', payload.id);
+        batch.set(publicRef, {
+          ...publicPayload,
+          publishedAt: serverTimestamp(),
+        });
+
+        if (
+          payload.rollKey &&
+          BLUEPRINT_LIMITS.rollKey.pattern.test(payload.rollKey) &&
+          !writtenRollKeys.has(payload.rollKey)
+        ) {
+          writtenRollKeys.add(payload.rollKey);
+          const claimRef = doc(db, 'seatClaims', payload.rollKey);
+          batch.set(claimRef, {
+            rollKey: payload.rollKey,
+            ownerId: uid,
+            allocationId: payload.id,
+            studentId: payload.studentId,
+            isClaimed: Boolean(payload.studentEmail),
+            ...(payload.claimedByUid ? { claimedByUid: payload.claimedByUid } : {}),
+            updatedAt: serverTimestamp(),
+          });
+        }
       }
       await batch.commit();
     }
@@ -488,11 +618,105 @@ export async function publishAllocations(
   }
 }
 
+function mapPublicAllocationDoc(id: string, data: Record<string, unknown>): PublicSeatRecord {
+  return {
+    id,
+    rollNo: String(data.rollNo ?? ''),
+    studentName: String(data.studentName ?? ''),
+    department: String(data.department ?? ''),
+    subjectCode: String(data.subjectCode ?? ''),
+    ...(data.subjectName ? { subjectName: String(data.subjectName) } : {}),
+    roomId: String(data.roomId ?? ''),
+    roomName: String(data.roomName ?? ''),
+    ...(data.building ? { building: String(data.building) } : {}),
+    ...(data.floor ? { floor: String(data.floor) } : {}),
+    row: Number(data.row ?? 0),
+    col: Number(data.col ?? 0),
+    seatIndex: Number(data.seatIndex ?? 0),
+    benchNumber: Number(data.benchNumber ?? 1),
+    seatLabel: String(data.seatLabel ?? ''),
+    deskCode: String(data.deskCode ?? ''),
+    examTitle: String(data.examTitle ?? ''),
+    examDate: String(data.examDate ?? ''),
+    examTime: String(data.examTime ?? ''),
+    academicSession: String(data.academicSession ?? ''),
+  };
+}
+
+// PUBLIC: Fetch non-PII published seat allotments for the Student Login page and Student Portal
+export async function fetchPublicAllotments(): Promise<PublicSeatRecord[]> {
+  const path = 'publicAllotments';
+  try {
+    const q = query(
+      collection(db, 'publicAllotments'),
+      orderBy('rollNo', 'asc'),
+      limit(MAX_ALLOC_FETCH)
+    );
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => mapPublicAllocationDoc(d.id, d.data()));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+// ADMIN: Backfill missing publicAllotments mirror records for plans published earlier
+export async function syncPublicAllotments(
+  uid: string,
+  allocations: PublishedSeatRecord[]
+): Promise<number> {
+  if (allocations.length === 0) return 0;
+  try {
+    const existingPublicSnap = await getDocs(
+      query(collection(db, 'publicAllotments'), limit(MAX_ALLOC_FETCH))
+    );
+    const existingIds = new Set(existingPublicSnap.docs.map((d) => d.id));
+    const missing = allocations.filter((a) => !existingIds.has(a.id));
+    if (missing.length === 0) return 0;
+
+    for (let i = 0; i < missing.length; i += BATCH_CHUNK_SIZE) {
+      const chunk = missing.slice(i, i + BATCH_CHUNK_SIZE);
+      const batch = writeBatch(db);
+      for (const a of chunk) {
+        const publicRef = doc(db, 'publicAllotments', a.id);
+        batch.set(publicRef, {
+          id: a.id,
+          ownerId: uid,
+          rollNo: a.rollNo,
+          studentName: a.studentName,
+          department: a.department,
+          subjectCode: a.subjectCode,
+          ...(a.subjectName ? { subjectName: a.subjectName } : {}),
+          roomId: a.roomId,
+          roomName: a.roomName,
+          ...(a.building ? { building: a.building } : {}),
+          ...(a.floor ? { floor: a.floor } : {}),
+          row: a.row,
+          col: a.col,
+          seatIndex: a.seatIndex,
+          benchNumber: a.benchNumber,
+          seatLabel: a.seatLabel,
+          deskCode: a.deskCode,
+          examTitle: a.examTitle,
+          examDate: a.examDate,
+          examTime: a.examTime,
+          academicSession: a.academicSession,
+          publishedAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    }
+    return missing.length;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'publicAllotments');
+  }
+}
+
 function mapAllocationDoc(id: string, data: Record<string, unknown>): PublishedSeatRecord {
   return {
     id,
     studentId: String(data.studentId ?? ''),
     ...(data.studentEmail ? { studentEmail: String(data.studentEmail) } : {}),
+    ...(data.rollKey ? { rollKey: String(data.rollKey) } : {}),
     rollNo: String(data.rollNo ?? ''),
     studentName: String(data.studentName ?? ''),
     department: String(data.department ?? ''),
@@ -546,6 +770,233 @@ export async function fetchMyAllocations(email: string): Promise<PublishedSeatRe
     return snap.docs.map((d) => mapAllocationDoc(d.id, d.data()));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+// STUDENT: Atomically link an unlinked published exam seat to the signed-in Google email by roll number
+export async function claimSeatByRollNo(
+  user: User,
+  rawRollNo: string
+): Promise<PublishedSeatRecord> {
+  if (!user.emailVerified) {
+    throw new Error('Your Google account email must be verified before linking an exam seat.');
+  }
+  const normalizedEmail = sanitizeEmail(user.email || '');
+  if (!normalizedEmail) {
+    throw new Error('Your account must have a verified email address to link an exam seat.');
+  }
+  const rollKey = toRollKey(rawRollNo);
+  if (!rollKey || !BLUEPRINT_LIMITS.rollKey.pattern.test(rollKey)) {
+    throw new Error('Please enter a valid roll number (letters, numbers, hyphens, or slashes).');
+  }
+
+  const claimPath = `seatClaims/${rollKey}`;
+  const claimRef = doc(db, 'seatClaims', rollKey);
+  let claimSnap;
+  try {
+    claimSnap = await getDoc(claimRef);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, claimPath);
+  }
+
+  if (!claimSnap.exists()) {
+    throw new Error(
+      `No published seat was found for "${rawRollNo.trim()}". Check your roll number or ask your Exam Administrator to publish the seating plan.`
+    );
+  }
+
+  const claimData = claimSnap.data();
+  const allocationId = String(claimData.allocationId ?? '');
+  if (!allocationId) {
+    throw new Error('This roll number does not have a valid seat assignment yet.');
+  }
+
+  const allocPath = `allocations/${allocationId}`;
+  const allocRef = doc(db, 'allocations', allocationId);
+
+  if (claimData.isClaimed === true) {
+    if (claimData.claimedByUid === user.uid) {
+      try {
+        const ownSnap = await getDoc(allocRef);
+        if (ownSnap.exists()) {
+          return mapAllocationDoc(ownSnap.id, ownSnap.data());
+        }
+      } catch (error) {
+        handleFirestoreError(error, OperationType.GET, allocPath);
+      }
+    }
+    throw new Error(
+      'This roll number is already linked to another email account. Ask your Exam Administrator to update your linked email.'
+    );
+  }
+
+  try {
+    const batch = writeBatch(db);
+    batch.update(allocRef, {
+      studentEmail: normalizedEmail,
+      claimedByUid: user.uid,
+    });
+    batch.update(claimRef, {
+      isClaimed: true,
+      claimedByUid: user.uid,
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, allocPath);
+  }
+
+  try {
+    const updatedSnap = await getDoc(allocRef);
+    if (!updatedSnap.exists()) {
+      throw new Error('Seat was linked, but the hall ticket could not be reloaded. Please refresh.');
+    }
+    return mapAllocationDoc(updatedSnap.id, updatedSnap.data());
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, allocPath);
+  }
+}
+
+// ADMIN: Backfill missing rollKey / seatClaims index docs for allocations published earlier
+export async function syncSeatClaimIndex(
+  uid: string,
+  allocations: PublishedSeatRecord[]
+): Promise<{ syncedCount: number; updatedRollKeys: Map<string, string> }> {
+  const updatedRollKeys = new Map<string, string>();
+  if (allocations.length === 0) {
+    return { syncedCount: 0, updatedRollKeys };
+  }
+
+  try {
+    const existingClaimsSnap = await getDocs(
+      query(collection(db, 'seatClaims'), limit(MAX_ALLOC_FETCH))
+    );
+    const existingClaimIds = new Set(existingClaimsSnap.docs.map((d) => d.id));
+
+    const toSync: Array<{ alloc: PublishedSeatRecord; rollKey: string; needsAllocUpdate: boolean; needsClaimCreate: boolean }> = [];
+    const seenKeys = new Set<string>();
+    for (const alloc of allocations) {
+      const rollKey =
+        alloc.rollKey && BLUEPRINT_LIMITS.rollKey.pattern.test(alloc.rollKey)
+          ? alloc.rollKey
+          : toRollKey(alloc.rollNo);
+      if (!rollKey || !BLUEPRINT_LIMITS.rollKey.pattern.test(rollKey)) continue;
+      if (seenKeys.has(rollKey)) continue;
+      seenKeys.add(rollKey);
+
+      const needsAllocUpdate = alloc.rollKey !== rollKey;
+      const needsClaimCreate = !existingClaimIds.has(rollKey);
+      if (needsAllocUpdate || needsClaimCreate) {
+        toSync.push({ alloc, rollKey, needsAllocUpdate, needsClaimCreate });
+      }
+    }
+
+    if (toSync.length === 0) {
+      return { syncedCount: 0, updatedRollKeys };
+    }
+
+    const CHUNK_SIZE = 200;
+    for (let i = 0; i < toSync.length; i += CHUNK_SIZE) {
+      const chunk = toSync.slice(i, i + CHUNK_SIZE);
+      const batch = writeBatch(db);
+      for (const item of chunk) {
+        if (item.needsAllocUpdate) {
+          batch.update(doc(db, 'allocations', item.alloc.id), {
+            rollKey: item.rollKey,
+            publishedAt: serverTimestamp(),
+          });
+          updatedRollKeys.set(item.alloc.id, item.rollKey);
+        }
+        if (item.needsClaimCreate) {
+          batch.set(doc(db, 'seatClaims', item.rollKey), {
+            rollKey: item.rollKey,
+            ownerId: uid,
+            allocationId: item.alloc.id,
+            studentId: item.alloc.studentId,
+            isClaimed: Boolean(item.alloc.studentEmail),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+      await batch.commit();
+    }
+
+    return { syncedCount: toSync.length, updatedRollKeys };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'seatClaims');
+  }
+}
+
+// ADMIN: Link, update, or clear a student's login email directly on a published allocation + student record
+export async function linkAllocationEmail(
+  adminUid: string,
+  seat: PublishedSeatRecord,
+  rawEmail: string
+): Promise<{ email?: string; rollKey?: string }> {
+  const trimmed = rawEmail.trim();
+  let normalizedEmail: string | undefined;
+  if (trimmed) {
+    normalizedEmail = sanitizeEmail(trimmed);
+    if (!normalizedEmail) {
+      throw new Error('Please enter a valid email address (for example, student@gmail.com).');
+    }
+  }
+
+  const allocRef = doc(db, 'allocations', seat.id);
+  const studentRef = doc(db, 'students', sanitizeId(seat.studentId, 'std'));
+  const rollKey =
+    seat.rollKey && BLUEPRINT_LIMITS.rollKey.pattern.test(seat.rollKey)
+      ? seat.rollKey
+      : toRollKey(seat.rollNo);
+  const hasValidRollKey = Boolean(rollKey && BLUEPRINT_LIMITS.rollKey.pattern.test(rollKey));
+
+  try {
+    const [studentSnap, claimSnap] = await Promise.all([
+      getDoc(studentRef),
+      hasValidRollKey ? getDoc(doc(db, 'seatClaims', rollKey)) : Promise.resolve(null),
+    ]);
+
+    const batch = writeBatch(db);
+    batch.update(allocRef, {
+      studentEmail: normalizedEmail !== undefined ? normalizedEmail : deleteField(),
+      claimedByUid: deleteField(),
+      ...(hasValidRollKey ? { rollKey } : {}),
+      publishedAt: serverTimestamp(),
+    });
+
+    if (studentSnap.exists()) {
+      batch.update(studentRef, {
+        email: normalizedEmail !== undefined ? normalizedEmail : deleteField(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    if (hasValidRollKey) {
+      const claimRef = doc(db, 'seatClaims', rollKey);
+      if (claimSnap && claimSnap.exists()) {
+        batch.update(claimRef, {
+          allocationId: seat.id,
+          studentId: seat.studentId,
+          isClaimed: Boolean(normalizedEmail),
+          claimedByUid: deleteField(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        batch.set(claimRef, {
+          rollKey,
+          ownerId: adminUid,
+          allocationId: seat.id,
+          studentId: seat.studentId,
+          isClaimed: Boolean(normalizedEmail),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+
+    await batch.commit();
+    return { email: normalizedEmail, rollKey: hasValidRollKey ? rollKey : undefined };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `allocations/${seat.id}`);
   }
 }
 

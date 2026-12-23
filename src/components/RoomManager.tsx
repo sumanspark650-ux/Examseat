@@ -650,7 +650,7 @@ export const RoomManager: React.FC<RoomManagerProps> = ({
                               const isBlocked = activeBlockedInBounds.some(
                                 (b) => b.row === r && b.col === c && b.seatIndex === s
                               );
-                              const seatNum = (r * cols + c) * seatsPerDesk + s + 1;
+                              const seatNum = (c * rows + r) * seatsPerDesk + s + 1;
                               return (
                                 <button
                                   type="button"

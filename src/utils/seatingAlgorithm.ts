@@ -22,7 +22,7 @@ export function calculateRoomCapacity(room: Room): { totalSeats: number; usableS
 }
 
 export function getSeatNumber(room: Room, row: number, col: number, seatIndex: number): number {
-  return (row * room.cols + col) * room.seatsPerDesk + seatIndex + 1;
+  return (col * room.rows + row) * room.seatsPerDesk + seatIndex + 1;
 }
 
 export function generateSeatingAllotment(
