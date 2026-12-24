@@ -221,7 +221,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
                     if (authError) clearAuthError();
                     if (resetNotice) setResetNotice(null);
                   }}
-                  placeholder="sumanspark650@gmail.com"
+                  placeholder="Enter admin email"
                   className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 />
               </div>
