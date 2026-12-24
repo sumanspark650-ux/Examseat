@@ -438,11 +438,8 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
           </div>
           <div className="space-y-1.5">
             <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight text-balance">
-              ExamSeat
+              Exam Seat Allotment
             </h1>
-            <p className="text-sm sm:text-base text-slate-500 max-w-lg mx-auto">
-              Sign in to manage examination seating rosters or view your assigned hall and bench number.
-            </p>
           </div>
         </div>
 
@@ -481,12 +478,6 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
               <p className="text-sm text-slate-500 mt-2 leading-relaxed">
                 Manage student rosters, import CSV or Excel lists, configure exam rooms, generate anti-malpractice seating plans, and publish seats.
               </p>
-
-              <div className="mt-6 pt-5 border-t border-slate-100 space-y-2.5 text-xs text-slate-600">
-                <p>Full student database CRUD and bulk spreadsheet import</p>
-                <p>Room dimensions, desk layouts, and invigilator assignments</p>
-                <p>Publish finalized seating charts directly to Student Portal</p>
-              </div>
             </div>
 
             <button
@@ -518,12 +509,6 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
               <p className="text-sm text-slate-500 mt-2 leading-relaxed">
                 Enter your Student Name and Roll Number to view your assigned exam hall, desk code, bench number, seat number, and printable hall ticket.
               </p>
-
-              <div className="mt-6 pt-5 border-t border-slate-100 space-y-2.5 text-xs text-slate-600">
-                <p>Search by roll number, name, department, room, or seat number</p>
-                <p>Clear hall, building, floor, row, column, and seat coordinates</p>
-                <p>One-click printable exam hall ticket and schedule details</p>
-              </div>
             </div>
 
             <button
