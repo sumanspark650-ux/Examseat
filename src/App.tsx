@@ -555,6 +555,7 @@ export default function App() {
         isOpen={isExportModalOpen}
         onClose={() => setIsExportModalOpen(false)}
         result={allotmentResult}
+        rooms={rooms}
       />
     </div>
   );

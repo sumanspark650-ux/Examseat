@@ -26,7 +26,7 @@ export function getDeskNumber(room: Room, row: number, col: number): number {
 }
 
 export function getSeatNumber(room: Room, row: number, col: number, seatIndex: number): number {
-  return (col * room.rows + row) * room.seatsPerDesk + seatIndex + 1;
+  return col * room.rows * room.seatsPerDesk + seatIndex * room.rows + row + 1;
 }
 
 export function generateSeatingAllotment(

@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { AllotmentResult, Room, SeatAllocation } from '../types';
 import { getDepartmentColor, getDeskNumber, getSeatNumber } from '../utils/seatingAlgorithm';
-import { Building2, ArrowLeftRight, MapPin, X } from 'lucide-react';
+import { downloadSeatingMapPNG, generateSeatingMapPDF } from '../utils/exportUtils';
+import { Building2, ArrowLeftRight, Download, Image, MapPin, X } from 'lucide-react';
 
 interface RoomVisualizerProps {
   result: AllotmentResult;
@@ -135,8 +136,8 @@ export const RoomVisualizer: React.FC<RoomVisualizerProps> = ({
           })}
         </div>
 
-        {/* Density Toggle & Swap Mode */}
-        <div className="flex items-center gap-2.5 justify-end shrink-0">
+        {/* Density Toggle, Swap Mode & Visual Map Downloads */}
+        <div className="flex flex-wrap items-center gap-2 justify-end shrink-0">
           <div className="flex items-center bg-slate-100 p-1 rounded-lg text-xs">
             {([
               { id: 'compact', label: 'Compact' },
@@ -174,6 +175,26 @@ export const RoomVisualizer: React.FC<RoomVisualizerProps> = ({
           >
             <ArrowLeftRight className="w-3.5 h-3.5 text-amber-600" />
             <span>{isSwapMode ? 'Cancel Swap' : 'Swap Seats'}</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-download-map-pdf"
+            onClick={() => generateSeatingMapPDF(result, rooms, activeRoom.id)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Download Map PDF</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-download-map-png"
+            onClick={() => downloadSeatingMapPNG(result, activeRoom)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <Image className="w-3.5 h-3.5 text-emerald-600" />
+            <span>PNG</span>
           </button>
         </div>
       </div>
