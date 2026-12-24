@@ -9,6 +9,7 @@ import { StudentLookup } from './components/StudentLookup';
 import { PrintExportModal } from './components/PrintExportModal';
 import { LoginPortal } from './components/LoginPortal';
 import { StudentPortalView } from './components/StudentPortalView';
+import { AnimatedBackground } from './components/AnimatedBackground';
 import { useFirebase } from './contexts/FirebaseContext';
 import {
   bulkCreateStudents,
@@ -361,8 +362,9 @@ export default function App() {
   // --- Auth & Portal Routing ---
   if (!authReady || roleLoading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-3 text-slate-600">
-        <RefreshCw className="w-6 h-6 text-blue-600 animate-spin" />
+      <div className="relative isolate min-h-screen flex flex-col items-center justify-center gap-3 text-slate-200">
+        <AnimatedBackground variant="portal" />
+        <RefreshCw className="w-6 h-6 text-cyan-400 animate-spin" />
         <p className="text-sm font-medium">Loading ExamSeat...</p>
       </div>
     );
@@ -385,7 +387,8 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans">
+    <div className="relative isolate min-h-screen text-slate-900 flex flex-col font-sans">
+      <AnimatedBackground variant="workspace" />
       {/* Top App Header & Tabs */}
       <Header
         activeTab={activeTab}

@@ -14,6 +14,8 @@ import {
 import { SmartStudentLogo } from './SmartStudentLogo';
 import { useFirebase } from '../contexts/FirebaseContext';
 import { fetchPublicAllotments, PublicSeatRecord } from '../services/firestoreService';
+import { AnimatedBackground } from './AnimatedBackground';
+import { PortalCard3D } from './PortalCard3D';
 
 interface LoginPortalProps {
   onStudentLoginSuccess?: (seat: PublicSeatRecord) => void;
@@ -136,20 +138,21 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
 
   if (showAdminLoginPage) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col justify-center items-center px-4 py-12">
+      <div className="relative isolate min-h-screen flex flex-col justify-center items-center px-4 py-12">
+        <AnimatedBackground variant="portal" />
         <div className="max-w-md w-full space-y-6">
           <button
             type="button"
             id="btn-back-to-portal"
             onClick={closeAdminLoginPage}
             disabled={isSigningIn}
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-slate-200 hover:text-white transition-colors cursor-pointer disabled:opacity-50"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back to Portal</span>
           </button>
 
-          <div className="bg-white rounded-2xl border border-slate-200 p-8 space-y-6">
+          <div className="bg-white/95 backdrop-blur-md rounded-2xl border border-white/25 shadow-2xl shadow-blue-950/50 p-8 space-y-6">
             <div className="text-center space-y-3">
               <div className="flex justify-center">
                 <SmartStudentLogo className="w-11 h-11" />
@@ -292,7 +295,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
             </form>
           </div>
 
-          <p className="text-center text-xs text-slate-400">
+          <p className="text-center text-xs text-slate-300/80">
             Email &amp; Password only · Authorized Admin account required
           </p>
         </div>
@@ -302,20 +305,21 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
 
   if (showStudentLoginPage) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col justify-center items-center px-4 py-12">
+      <div className="relative isolate min-h-screen flex flex-col justify-center items-center px-4 py-12">
+        <AnimatedBackground variant="portal" />
         <div className="max-w-md w-full space-y-6">
           <button
             type="button"
             id="btn-back-to-portal-student"
             onClick={closeStudentLoginPage}
             disabled={studentLoading}
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-slate-200 hover:text-white transition-colors cursor-pointer disabled:opacity-50"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back to Portal</span>
           </button>
 
-          <div className="bg-white rounded-2xl border border-slate-200 p-8 space-y-6">
+          <div className="bg-white/95 backdrop-blur-md rounded-2xl border border-white/25 shadow-2xl shadow-blue-950/50 p-8 space-y-6">
             <div className="text-center space-y-3">
               <div className="flex justify-center">
                 <SmartStudentLogo className="w-11 h-11" />
@@ -420,7 +424,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
             </form>
           </div>
 
-          <p className="text-center text-xs text-slate-400">
+          <p className="text-center text-xs text-slate-300/80">
             Student Name &amp; Roll Number lookup · Published seat allotments
           </p>
         </div>
@@ -429,17 +433,34 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center items-center px-4 py-12">
+    <div className="relative isolate min-h-screen flex flex-col justify-center items-center px-4 py-12">
+      <AnimatedBackground variant="portal" />
       <div className="max-w-4xl w-full space-y-10">
         {/* Brand Intro */}
-        <div className="text-center space-y-3">
-          <div className="flex justify-center">
-            <SmartStudentLogo className="w-12 h-12" />
+        <div className="perspective-scene text-center space-y-4">
+          <div className="relative flex justify-center items-center py-2">
+            {/* Soft cyan orbital halo ring */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute w-24 h-24 rounded-full border border-cyan-400/55 shadow-[0_0_24px_rgba(34,211,238,0.35)] animate-orbit-ring"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute w-16 h-16 rounded-full bg-cyan-400/20 blur-xl"
+            />
+            <div className="animate-logo-3d relative drop-shadow-[0_10px_24px_rgba(14,165,233,0.45)]">
+              <SmartStudentLogo className="w-12 h-12" />
+            </div>
           </div>
-          <div className="space-y-1.5">
-            <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 tracking-tight text-balance">
-              Exam Seat Allotment
+
+          <div className="space-y-2.5">
+            <h1 className="animate-title-3d text-3xl sm:text-4xl font-bold tracking-tight text-balance">
+              <span className="animate-title-shimmer">Exam Seat Allotment</span>
             </h1>
+            <div
+              aria-hidden="true"
+              className="mx-auto h-px w-52 sm:w-64 bg-gradient-to-r from-transparent via-cyan-300/90 to-transparent shadow-[0_0_16px_rgba(56,224,255,0.75)] animate-horizon-pulse"
+            />
           </div>
         </div>
 
@@ -463,19 +484,19 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
         {/* Dual Role Sign-In Panels */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
           {/* Admin Panel */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-8 flex flex-col justify-between transition-colors hover:border-slate-300">
+          <PortalCard3D accent="blue">
             <div>
               <div className="flex items-center justify-between mb-6">
-                <div className="w-11 h-11 rounded-xl bg-blue-600 text-white flex items-center justify-center">
+                <div className="w-11 h-11 rounded-xl bg-blue-500/90 text-white flex items-center justify-center ring-1 ring-cyan-300/40 shadow-lg shadow-blue-950/60">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
-                <span className="text-xs font-medium text-slate-400">
+                <span className="text-xs font-medium text-cyan-200/80">
                   Authorized Staff
                 </span>
               </div>
 
-              <h2 className="text-xl font-bold text-slate-900">Admin Login</h2>
-              <p className="text-sm text-slate-500 mt-2 leading-relaxed">
+              <h2 className="text-xl font-bold text-white tracking-tight">Admin Login</h2>
+              <p className="text-sm text-slate-200/90 mt-2 leading-relaxed">
                 Manage student rosters, import CSV or Excel lists, configure exam rooms, generate anti-malpractice seating plans, and publish seats.
               </p>
             </div>
@@ -485,28 +506,28 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
               id="btn-login-admin"
               onClick={openAdminLoginPage}
               disabled={isSigningIn}
-              className="mt-8 w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
+              className="mt-8 w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-500 border border-cyan-300/30 disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap shadow-lg shadow-blue-950/50"
             >
               <Lock className="w-4 h-4" />
               <span>Continue as Admin</span>
               <ArrowRight className="w-4 h-4" />
             </button>
-          </div>
+          </PortalCard3D>
 
           {/* Student Panel */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-8 flex flex-col justify-between transition-colors hover:border-slate-300">
+          <PortalCard3D accent="emerald">
             <div>
               <div className="flex items-center justify-between mb-6">
-                <div className="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
+                <div className="w-11 h-11 rounded-xl bg-emerald-500/90 text-white flex items-center justify-center ring-1 ring-teal-300/40 shadow-lg shadow-emerald-950/60">
                   <GraduationCap className="w-5 h-5" />
                 </div>
-                <span className="text-xs font-medium text-slate-400">
+                <span className="text-xs font-medium text-teal-200/80">
                   Candidate Access
                 </span>
               </div>
 
-              <h2 className="text-xl font-bold text-slate-900">Student Login</h2>
-              <p className="text-sm text-slate-500 mt-2 leading-relaxed">
+              <h2 className="text-xl font-bold text-white tracking-tight">Student Login</h2>
+              <p className="text-sm text-slate-200/90 mt-2 leading-relaxed">
                 Enter your Student Name and Roll Number to view your assigned exam hall, desk code, bench number, seat number, and printable hall ticket.
               </p>
             </div>
@@ -516,16 +537,16 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
               id="btn-login-student"
               onClick={openStudentLoginPage}
               disabled={isSigningIn}
-              className="mt-8 w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap"
+              className="mt-8 w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-500 border border-teal-300/30 disabled:opacity-60 transition-colors cursor-pointer whitespace-nowrap shadow-lg shadow-emerald-950/50"
             >
               <GraduationCap className="w-4 h-4" />
               <span>Continue as Student</span>
               <ArrowRight className="w-4 h-4" />
             </button>
-          </div>
+          </PortalCard3D>
         </div>
 
-        <p className="text-center text-xs text-slate-400">
+        <p className="text-center text-xs text-slate-300/80">
           Role-based access control · Published hall, bench, and seat details
         </p>
       </div>
