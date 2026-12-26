@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, ShieldCheck, Shuffle, RefreshCw, Cpu, GitFork, Users, Repeat, ArrowDownNarrowWide } from 'lucide-react';
+import { Sparkles, ShieldCheck, Shuffle, RefreshCw, Repeat, ArrowDownNarrowWide } from 'lucide-react';
 import { AllotmentSettings, AllotmentStrategy } from '../types';
 
 interface AllotmentControlsProps {
@@ -21,21 +21,6 @@ export const AllotmentControls: React.FC<AllotmentControlsProps> = ({
   totalStudents,
   totalCapacity
 }) => {
-  const handleSelectDeskSideBySideDept = () => {
-    const updatedSettings: AllotmentSettings = {
-      ...settings,
-      strategy: 'desk_side_by_side_dept',
-      disallowSameDeptOnSameDesk: true,
-      disallowSameDeptAdjacentHorizontal: false,
-      disallowSameDeptAdjacentVertical: false,
-      disallowSameSubjectAdjacent: false
-    };
-    setSettings(updatedSettings);
-    if (canGenerate) {
-      onGenerate(updatedSettings);
-    }
-  };
-
   const handleSelectZigzagTwoDeptDeskCol = () => {
     const updatedSettings: AllotmentSettings = {
       ...settings,
@@ -74,22 +59,10 @@ export const AllotmentControls: React.FC<AllotmentControlsProps> = ({
       icon: ShieldCheck
     },
     {
-      id: 'snake_zigzag',
-      title: 'Snake / Zigzag Traversal',
-      desc: 'Traverses benches in alternating serpentine order while isolating branch neighbors.',
-      icon: GitFork
-    },
-    {
       id: 'randomized_fair',
       title: 'Randomized Anti-Cheat Order',
       desc: 'Randomizes roll sequence while strictly keeping department spacing boundaries.',
       icon: Shuffle
-    },
-    {
-      id: 'desk_side_by_side_dept',
-      title: 'Desk One Side One Dept & Other Side Other Dept (Column)',
-      desc: 'Seats one Department / Branch on one side of each desk (Seat A) and another Department / Branch on the other side (Seat B) one by one down each column.',
-      icon: Users
     },
     {
       id: 'zigzag_two_dept_desk_col',
@@ -145,7 +118,7 @@ export const AllotmentControls: React.FC<AllotmentControlsProps> = ({
       </div>
 
       {/* Strategy Grid Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 items-stretch">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-stretch">
         {strategies.map(s => {
           const isSelected = settings.strategy === s.id;
           const Icon = s.icon;
@@ -155,9 +128,7 @@ export const AllotmentControls: React.FC<AllotmentControlsProps> = ({
               type="button"
               id={`strategy-card-${s.id}`}
               onClick={() => {
-                if (s.id === 'desk_side_by_side_dept') {
-                  handleSelectDeskSideBySideDept();
-                } else if (s.id === 'zigzag_two_dept_desk_col') {
+                if (s.id === 'zigzag_two_dept_desk_col') {
                   handleSelectZigzagTwoDeptDeskCol();
                 } else if (s.id === 'same_dept_one_by_one_col') {
                   handleSelectSameDeptOneByOneCol();
