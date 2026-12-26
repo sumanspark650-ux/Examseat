@@ -428,9 +428,9 @@ export function generateSeatingAllotment(
       });
       continue;
     } else if (settings.strategy === 'zigzag_two_dept_desk_col') {
-      // Zigzag two departments in one desk, one by one down each column:
-      // Alternates which side of the desk (Seat A vs Seat B) each of the two active departments occupies
-      // from row to row down each column and across columns.
+      // Zigzag two departments in one desk by row, aligned identically across every column:
+      // Row 1 (Desk 1, 6, 11...): Seat A = Dept 1, Seat B = Dept 2
+      // Row 2 (Desk 2, 7, 12...): Seat A = Dept 2, Seat B = Dept 1 (repeats down each column)
       const sideQueues: Array<{ department: string; students: Student[] } | null> = [];
       for (let s = 0; s < room.seatsPerDesk; s++) {
         const available = queues.filter(q => q.students.length > 0 && !sideQueues.includes(q));
@@ -443,8 +443,9 @@ export function generateSeatingAllotment(
           for (let s = 0; s < room.seatsPerDesk; s++) {
             if (isBlocked(room, r, c, s)) continue;
 
-            // Zigzag the two department slots across Seat A and Seat B on alternating rows/columns
-            const queueSlot = (r + c) % 2 === 0 ? s : (room.seatsPerDesk - 1 - s);
+            // Zigzag the two department slots across rows while keeping matching desks across columns aligned
+            // (e.g. Desk 1 seat 1 matches Desk 6 seat 11 & Desk 11 seat 21; Desk 1 seat 6 matches Desk 6 seat 16 & Desk 11 seat 26)
+            const queueSlot = r % 2 === 0 ? s : (room.seatsPerDesk - 1 - s);
 
             let activeQueue = sideQueues[queueSlot];
             if (!activeQueue || activeQueue.students.length === 0) {
@@ -677,6 +678,76 @@ export function generateSeatingAllotment(
           }
         });
       });
+
+      roomSummaries.push({
+        roomId: room.id,
+        roomName: room.name,
+        totalSeats,
+        usableSeats,
+        allocatedCount: allocatedInRoom,
+        departmentCounts: roomDeptCount,
+        subjectCounts: roomSubjectCount,
+        occupancyPercentage: usableSeats > 0 ? Math.round((allocatedInRoom / usableSeats) * 100) : 0
+      });
+      continue;
+    } else if (settings.strategy === 'interleaved_departments') {
+      // Cyclic diagonal department rotation across each desk's seats:
+      // For a 5-row hall with 3 seats/desk:
+      //   Desk 1 (seats 1, 6, 11):  Dept A | Dept B | Dept C
+      //   Desk 2 (seats 2, 7, 12):  Dept B | Dept C | Dept A  (1↔12, 6↔2, 11↔7)
+      //   Desk 3 (seats 3, 8, 13):  Dept C | Dept A | Dept B  (repeats across all desks & columns)
+      const slotQueues: Array<{ department: string; students: Student[] } | null> = [];
+      for (let s = 0; s < room.seatsPerDesk; s++) {
+        const available = queues.filter(q => q.students.length > 0 && !slotQueues.includes(q));
+        slotQueues[s] = available[0] || queues.find(q => q.students.length > 0) || null;
+      }
+
+      for (let c = 0; c < room.cols; c++) {
+        for (let r = 0; r < room.rows; r++) {
+          const benchNum = getDeskNumber(room, r, c);
+          for (let s = 0; s < room.seatsPerDesk; s++) {
+            if (isBlocked(room, r, c, s)) continue;
+
+            const queueSlot = (s + r) % room.seatsPerDesk;
+            let activeQueue = slotQueues[queueSlot];
+            if (!activeQueue || activeQueue.students.length === 0) {
+              const otherActiveDepts = new Set(
+                slotQueues
+                  .filter((q, idx) => idx !== queueSlot && q && q.students.length > 0)
+                  .map(q => q!.department)
+              );
+              const remaining = queues.filter(q => q.students.length > 0);
+              if (remaining.length === 0) break;
+              activeQueue = remaining.find(q => !otherActiveDepts.has(q.department)) || remaining[0];
+              slotQueues[queueSlot] = activeQueue;
+            }
+
+            const student = activeQueue.students.shift()!;
+            seatGridMap.set(`${room.id}_${r}_${c}_${s}`, student);
+
+            const seatLabel = String(getSeatNumber(room, r, c, s));
+            const deskCode = `Desk ${benchNum}`;
+
+            allocations.push({
+              id: `alloc_${room.id}_${r}_${c}_${s}`,
+              studentId: student.id,
+              student,
+              roomId: room.id,
+              roomName: room.name,
+              row: r,
+              col: c,
+              seatIndex: s,
+              benchNumber: benchNum,
+              seatLabel,
+              deskCode
+            });
+
+            allocatedInRoom++;
+            roomDeptCount[student.department] = (roomDeptCount[student.department] || 0) + 1;
+            roomSubjectCount[student.subjectCode] = (roomSubjectCount[student.subjectCode] || 0) + 1;
+          }
+        }
+      }
 
       roomSummaries.push({
         roomId: room.id,

@@ -26,7 +26,7 @@ export const AllotmentControls: React.FC<AllotmentControlsProps> = ({
       ...settings,
       strategy: 'zigzag_two_dept_desk_col',
       disallowSameDeptOnSameDesk: true,
-      disallowSameDeptAdjacentHorizontal: true,
+      disallowSameDeptAdjacentHorizontal: false,
       disallowSameDeptAdjacentVertical: true,
       disallowSameSubjectAdjacent: false
     };
@@ -55,7 +55,7 @@ export const AllotmentControls: React.FC<AllotmentControlsProps> = ({
     {
       id: 'interleaved_departments',
       title: 'Checkerboard Interleaving (Recommended)',
-      desc: 'Alternates candidates from distinct departments across rows & columns to eliminate peer cheating.',
+      desc: 'Rotates departments diagonally across every desk (e.g. Desk 1 seats 1, 6, 11 shift to Desk 2 seats 12, 2, 7) so no same department sits adjacent.',
       icon: ShieldCheck
     },
     {
@@ -67,7 +67,7 @@ export const AllotmentControls: React.FC<AllotmentControlsProps> = ({
     {
       id: 'zigzag_two_dept_desk_col',
       title: 'Zigzag Two Dept in One Desk (Column)',
-      desc: 'Zigzags two Department / Branch students in each desk (alternating Seat A & Seat B) one by one down each column.',
+      desc: 'Zigzags two departments row-by-row down each column while matching desks across columns keep the same department on the same side (e.g. Desk 1, 6, 11).',
       icon: Repeat
     },
     {
