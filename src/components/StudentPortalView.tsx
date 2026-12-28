@@ -22,10 +22,13 @@ import {
 } from '../services/firestoreService';
 import { SmartStudentLogo } from './SmartStudentLogo';
 import { AnimatedBackground } from './AnimatedBackground';
+import { formatStudyYear, parseStudyYear } from '../utils/validation';
 
 interface StudentPortalViewProps {
   justPublishedCount?: number | null;
   initialSelectedSeatId?: string | null;
+  restrictedDepartment?: string | null;
+  restrictedYear?: number | null;
   onGuestSignOut?: () => void;
 }
 
@@ -129,7 +132,14 @@ const HallTicketCard: React.FC<{ seat: PublicSeatRecord }> = ({ seat }) => (
         <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
           Department / Branch
         </div>
-        <div className="font-semibold text-slate-800 mt-0.5">{seat.department}</div>
+        <div className="font-semibold text-slate-800 mt-0.5">
+          {seat.department}
+          {seat.year !== undefined && (
+            <span className="font-normal text-slate-500 block text-xs">
+              {formatStudyYear(seat.year)}
+            </span>
+          )}
+        </div>
       </div>
       <div>
         <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -167,6 +177,8 @@ const HallTicketCard: React.FC<{ seat: PublicSeatRecord }> = ({ seat }) => (
 export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
   justPublishedCount = null,
   initialSelectedSeatId = null,
+  restrictedDepartment = null,
+  restrictedYear = null,
   onGuestSignOut,
 }) => {
   const { user, isAdmin, switchPortalMode, signOutUser, authError, clearAuthError } = useFirebase();
@@ -195,13 +207,32 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
         );
       } else {
         const publicSeats = await fetchPublicAllotments();
-        setAllocations(publicSeats);
+        const deptFilterNorm = restrictedDepartment
+          ? restrictedDepartment.trim().replace(/\s+/g, ' ').toLowerCase()
+          : '';
+        const yearFilterNum =
+          restrictedYear !== null && restrictedYear !== undefined
+            ? parseStudyYear(restrictedYear)
+            : undefined;
+        const scopedSeats = publicSeats.filter((s) => {
+          if (
+            deptFilterNorm &&
+            s.department.trim().replace(/\s+/g, ' ').toLowerCase() !== deptFilterNorm
+          ) {
+            return false;
+          }
+          if (yearFilterNum !== undefined && parseStudyYear(s.year) !== yearFilterNum) {
+            return false;
+          }
+          return true;
+        });
+        setAllocations(scopedSeats);
         setSelectedSeatId((prev) =>
-          prev && publicSeats.some((s) => s.id === prev)
+          prev && scopedSeats.some((s) => s.id === prev)
             ? prev
-            : initialSelectedSeatId && publicSeats.some((s) => s.id === initialSelectedSeatId)
+            : initialSelectedSeatId && scopedSeats.some((s) => s.id === initialSelectedSeatId)
             ? initialSelectedSeatId
-            : publicSeats[0]?.id || null
+            : scopedSeats[0]?.id || null
         );
       }
     } catch (err) {
@@ -209,7 +240,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [isAdmin, user, initialSelectedSeatId]);
+  }, [isAdmin, user, initialSelectedSeatId, restrictedDepartment, restrictedYear]);
 
   useEffect(() => {
     void loadData();
@@ -229,6 +260,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
         a.rollNo.toLowerCase().includes(q) ||
         a.studentName.toLowerCase().includes(q) ||
         a.department.toLowerCase().includes(q) ||
+        formatStudyYear(a.year).toLowerCase().includes(q) ||
         a.subjectCode.toLowerCase().includes(q) ||
         a.roomName.toLowerCase().includes(q) ||
         a.seatLabel.toLowerCase().includes(q)
@@ -343,10 +375,27 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">
                     Exam Seat Allotment
+                    {!isAdmin &&
+                      (restrictedDepartment || restrictedYear !== null) &&
+                      ` · ${[
+                        restrictedDepartment || '',
+                        restrictedYear !== null ? formatStudyYear(restrictedYear) : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}`}
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
                     {allocations.length} published {allocations.length === 1 ? 'seat' : 'seats'} · {roomOptions.length}{' '}
-                    {roomOptions.length === 1 ? 'hall' : 'halls'} · Click a row to view &amp; print hall ticket
+                    {roomOptions.length === 1 ? 'hall' : 'halls'}
+                    {!isAdmin && (restrictedDepartment || restrictedYear !== null)
+                      ? ` · Showing ${[
+                          restrictedDepartment || '',
+                          restrictedYear !== null ? formatStudyYear(restrictedYear) : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')} only`
+                      : ''}{' '}
+                    · Click a row to view &amp; print hall ticket
                   </p>
                 </div>
 
@@ -390,6 +439,7 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                         <th className="py-2.5 px-4">Roll No</th>
                         <th className="py-2.5 px-3">Student</th>
                         <th className="py-2.5 px-3">Department</th>
+                        <th className="py-2.5 px-3">Year</th>
                         <th className="py-2.5 px-3">Subject</th>
                         <th className="py-2.5 px-3">Exam Hall</th>
                         <th className="py-2.5 px-3">Bench</th>
@@ -417,6 +467,9 @@ export const StudentPortalView: React.FC<StudentPortalViewProps> = ({
                             </td>
                             <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
                               {seat.department}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-600 whitespace-nowrap">
+                              {seat.year !== undefined ? formatStudyYear(seat.year) : '—'}
                             </td>
                             <td className="py-2.5 px-3 font-mono text-slate-600 whitespace-nowrap">
                               {seat.subjectCode}

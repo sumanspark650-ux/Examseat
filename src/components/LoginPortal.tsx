@@ -14,6 +14,7 @@ import {
 import { SmartStudentLogo } from './SmartStudentLogo';
 import { useFirebase } from '../contexts/FirebaseContext';
 import { fetchPublicAllotments, PublicSeatRecord } from '../services/firestoreService';
+import { parseStudyYear } from '../utils/validation';
 import { AnimatedBackground } from './AnimatedBackground';
 import { PortalCard3D } from './PortalCard3D';
 
@@ -43,6 +44,11 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
 
   const [studentName, setStudentName] = useState('');
   const [studentRollNo, setStudentRollNo] = useState('');
+  const [studentDepartment, setStudentDepartment] = useState('');
+  const [studentYear, setStudentYear] = useState('');
+  const [availableDepartments, setAvailableDepartments] = useState<string[]>([]);
+  const [availableYears, setAvailableYears] = useState<number[]>([]);
+  const [departmentsLoading, setDepartmentsLoading] = useState(false);
   const [studentLoading, setStudentLoading] = useState(false);
   const [studentError, setStudentError] = useState<string | null>(null);
 
@@ -61,11 +67,36 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
     setShowAdminLoginPage(false);
   };
 
+  const loadPublishedOptions = async () => {
+    setDepartmentsLoading(true);
+    try {
+      const seats = await fetchPublicAllotments();
+      const uniqueDepts = Array.from(
+        new Set(seats.map((s) => s.department.trim()).filter(Boolean))
+      ).sort((a, b) => a.localeCompare(b));
+      const uniqueYears = Array.from(
+        new Set(
+          seats
+            .map((s) => parseStudyYear(s.year))
+            .filter((yr): yr is number => yr !== undefined)
+        )
+      ).sort((a, b) => a - b);
+      setAvailableDepartments(uniqueDepts);
+      setAvailableYears(uniqueYears);
+    } catch {
+      setAvailableDepartments([]);
+      setAvailableYears([]);
+    } finally {
+      setDepartmentsLoading(false);
+    }
+  };
+
   const openStudentLoginPage = () => {
     clearAuthError();
     setStudentError(null);
     setShowAdminLoginPage(false);
     setShowStudentLoginPage(true);
+    void loadPublishedOptions();
   };
 
   const closeStudentLoginPage = () => {
@@ -93,12 +124,22 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
     e.preventDefault();
     const cleanName = normalizeText(studentName);
     const cleanRoll = normalizeText(studentRollNo);
+    const cleanDepartment = normalizeText(studentDepartment);
+    const selectedYear = parseStudyYear(studentYear);
     if (!cleanName) {
       setStudentError('Please enter your full Student Name.');
       return;
     }
     if (!cleanRoll) {
       setStudentError('Please enter your Roll Number.');
+      return;
+    }
+    if (!cleanDepartment) {
+      setStudentError('Please select or enter your Department.');
+      return;
+    }
+    if (selectedYear === undefined) {
+      setStudentError('Please select your Year of Studying.');
       return;
     }
 
@@ -115,11 +156,26 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
       const match = seats.find(
         (s) =>
           normalizeText(s.rollNo) === cleanRoll &&
-          normalizeText(s.studentName) === cleanName
+          normalizeText(s.studentName) === cleanName &&
+          normalizeText(s.department) === cleanDepartment &&
+          parseStudyYear(s.year) === selectedYear
       );
       if (!match) {
+        const matchWithoutYear = seats.find(
+          (s) =>
+            normalizeText(s.rollNo) === cleanRoll &&
+            normalizeText(s.studentName) === cleanName &&
+            normalizeText(s.department) === cleanDepartment &&
+            parseStudyYear(s.year) === undefined
+        );
+        if (matchWithoutYear) {
+          setStudentError(
+            'Your published seat record does not have a Year of Studying yet. Please ask your Exam Administrator to republish the seating plan.'
+          );
+          return;
+        }
         setStudentError(
-          'No published seat allotment matched that Student Name and Roll Number. Please check your spelling and try again.'
+          'No published seat allotment matched that Student Name, Roll Number, Department, and Year of Studying. Please check your details and try again.'
         );
         return;
       }
@@ -333,7 +389,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
                   Student Login
                 </h1>
                 <p className="text-sm text-slate-500 mt-1">
-                  Enter your Student Name and Roll Number to view your exam hall and seat number.
+                  Enter your Student Name, Roll Number, Department, and Year of Studying to view your matching seat allotments.
                 </p>
               </div>
             </div>
@@ -402,6 +458,89 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
                 />
               </div>
 
+              <div>
+                <label
+                  htmlFor={
+                    availableDepartments.length > 0
+                      ? 'select-student-login-department'
+                      : 'input-student-login-department'
+                  }
+                  className="block text-xs font-semibold text-slate-700 mb-1.5"
+                >
+                  Department
+                </label>
+                {availableDepartments.length > 0 ? (
+                  <select
+                    id="select-student-login-department"
+                    name="department"
+                    required
+                    value={studentDepartment}
+                    onChange={(e) => {
+                      setStudentDepartment(e.target.value);
+                      if (studentError) setStudentError(null);
+                    }}
+                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                  >
+                    <option value="">Select your department</option>
+                    {availableDepartments.map((dept) => (
+                      <option key={dept} value={dept}>
+                        {dept}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    id="input-student-login-department"
+                    name="department"
+                    type="text"
+                    required
+                    maxLength={100}
+                    value={studentDepartment}
+                    onChange={(e) => {
+                      setStudentDepartment(e.target.value);
+                      if (studentError) setStudentError(null);
+                    }}
+                    placeholder={
+                      departmentsLoading
+                        ? 'Loading departments...'
+                        : 'Enter your department (e.g., Computer Science)'
+                    }
+                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                  />
+                )}
+              </div>
+
+              <div>
+                <label
+                  htmlFor="select-student-login-year"
+                  className="block text-xs font-semibold text-slate-700 mb-1.5"
+                >
+                  Year of Studying
+                </label>
+                <select
+                  id="select-student-login-year"
+                  name="year"
+                  required
+                  value={studentYear}
+                  onChange={(e) => {
+                    setStudentYear(e.target.value);
+                    if (studentError) setStudentError(null);
+                  }}
+                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
+                >
+                  <option value="">
+                    {departmentsLoading ? 'Loading years...' : 'Select your year of studying'}
+                  </option>
+                  {Array.from(new Set([1, 2, 3, ...availableYears]))
+                    .sort((a, b) => a - b)
+                    .map((yr) => (
+                      <option key={yr} value={String(yr)}>
+                        {yr} Year
+                      </option>
+                    ))}
+                </select>
+              </div>
+
               <button
                 type="submit"
                 id="btn-submit-student-login"
@@ -425,7 +564,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
           </div>
 
           <p className="text-center text-xs text-slate-300/80">
-            Student Name &amp; Roll Number lookup · Published seat allotments
+            Student Name, Roll Number, Department &amp; Year lookup · Published seat allotments
           </p>
         </div>
       </div>
@@ -528,7 +667,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
 
               <h2 className="text-xl font-bold text-white tracking-tight">Student Login</h2>
               <p className="text-sm text-slate-200/90 mt-2 leading-relaxed">
-                Enter your Student Name and Roll Number to view your assigned exam hall, desk code, bench number, seat number, and printable hall ticket.
+                Enter your Student Name, Roll Number, Department, and Year of Studying to view your assigned exam hall, desk code, bench number, seat number, and printable hall ticket.
               </p>
             </div>
 

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { Student } from '../types';
 import { getDepartmentColor } from '../utils/seatingAlgorithm';
+import { formatStudyYear, parseStudyYear } from '../utils/validation';
 import { generateSampleStudents } from '../utils/sampleData';
 
 interface StudentManagerProps {
@@ -51,6 +52,9 @@ export const StudentManager: React.FC<StudentManagerProps> = ({
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDeptFilter, setSelectedDeptFilter] = useState<string>('ALL');
+  const [selectedYearFilter, setSelectedYearFilter] = useState<string>('ALL');
+  const [importDefaultYear, setImportDefaultYear] = useState<string>('AUTO');
+  const [isDraggingOver, setIsDraggingOver] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingStudentId, setEditingStudentId] = useState<string | null>(null);
   const [isClearConfirmOpen, setIsClearConfirmOpen] = useState(false);
@@ -89,6 +93,7 @@ export const StudentManager: React.FC<StudentManagerProps> = ({
     subjectCode: 'CS401',
     subjectName: '',
     semester: 6,
+    year: 3,
     email: '',
   });
 
@@ -103,6 +108,17 @@ export const StudentManager: React.FC<StudentManagerProps> = ({
     .filter((d) => d.trim().toLowerCase() !== 'general')
     .sort();
 
+  const availableYears = Array.from(
+    new Set([
+      1,
+      2,
+      3,
+      ...students
+        .map((s) => parseStudyYear(s.year))
+        .filter((yr): yr is number => yr !== undefined),
+    ])
+  ).sort((a, b) => a - b);
+
   // Filtered student list (excluding General)
   const filteredStudents = students.filter((s) => {
     if (s.department && s.department.trim().toLowerCase() === 'general') {
@@ -116,7 +132,10 @@ export const StudentManager: React.FC<StudentManagerProps> = ({
       (s.email && s.email.toLowerCase().includes(term));
 
     const matchesDept = selectedDeptFilter === 'ALL' || s.department === selectedDeptFilter;
-    return matchesSearch && matchesDept;
+    const matchesYear =
+      selectedYearFilter === 'ALL' ||
+      String(parseStudyYear(s.year) ?? '') === selectedYearFilter;
+    return matchesSearch && matchesDept && matchesYear;
   });
 
   const openAddModal = () => {
@@ -129,6 +148,7 @@ export const StudentManager: React.FC<StudentManagerProps> = ({
       subjectCode: 'CS401',
       subjectName: '',
       semester: 6,
+      year: 3,
       email: '',
     });
     setIsAddModalOpen(true);
@@ -144,16 +164,13 @@ export const StudentManager: React.FC<StudentManagerProps> = ({
       subjectCode: student.subjectCode,
       subjectName: student.subjectName || '',
       semester: student.semester ?? 6,
+      year: parseStudyYear(student.year) ?? Math.max(1, Math.min(8, Math.ceil(Number(student.semester || 2) / 2))),
       email: student.email || '',
     });
     setIsAddModalOpen(true);
   };
 
-  // File Upload Handler (CSV & Excel)
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  const processUploadFile = (file: File) => {
     setUploadStatus({ type: 'info', text: 'Parsing file...' });
     const fileName = file.name.toLowerCase();
 
@@ -186,14 +203,58 @@ export const StudentManager: React.FC<StudentManagerProps> = ({
     } else {
       setUploadStatus({ type: 'error', text: 'Please upload a valid .csv, .xlsx, or .xls file.' });
     }
+  };
 
+  // File Upload Handler (CSV & Excel)
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    processUploadFile(file);
     if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleCardDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isDraggingOver) setIsDraggingOver(true);
+  };
+
+  const handleCardDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    setIsDraggingOver(false);
+  };
+
+  const handleCardDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDraggingOver(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) {
+      processUploadFile(file);
+    }
   };
 
   const clampInt = (val: unknown, min: number, max: number, fallback: number): number => {
     const num = Number.parseInt(String(val ?? ''), 10);
     if (!Number.isFinite(num)) return fallback;
     return Math.max(min, Math.min(max, num));
+  };
+
+  const parseImportedYear = (raw: unknown): number | undefined => {
+    const direct = parseStudyYear(raw);
+    if (direct !== undefined) return direct;
+    const text = String(raw ?? '').trim().toUpperCase();
+    if (/^I\b|^FIRST\b/.test(text)) return 1;
+    if (/^II\b|^SECOND\b/.test(text)) return 2;
+    if (/^III\b|^THIRD\b/.test(text)) return 3;
+    if (/^IV\b|^FOURTH\b/.test(text)) return 4;
+    if (/^V\b|^FIFTH\b/.test(text)) return 5;
+    if (/^VI\b|^SIXTH\b/.test(text)) return 6;
+    if (/^VII\b|^SEVENTH\b/.test(text)) return 7;
+    if (/^VIII\b|^EIGHTH\b/.test(text)) return 8;
+    return undefined;
   };
 
   const processRawImportData = async (rows: Record<string, any>[]) => {
@@ -203,6 +264,7 @@ export const StudentManager: React.FC<StudentManagerProps> = ({
     }
 
     const batchStamp = Date.now();
+    const overrideYear = importDefaultYear !== 'AUTO' ? parseStudyYear(importDefaultYear) : undefined;
     const imported: Student[] = [];
     rows.forEach((row, index) => {
       const rollKey =
@@ -218,7 +280,14 @@ export const StudentManager: React.FC<StudentManagerProps> = ({
       const deptKey = Object.keys(row).find((k) =>
         /dept|department|branch|stream|course|program/i.test(k)
       );
-      const subjKey = Object.keys(row).find((k) => /subj|paper|code/i.test(k));
+      const subjKey = Object.keys(row).find((k) => /subj|paper|code/i.test(k) && !/name/i.test(k));
+      const subjNameKey = Object.keys(row).find((k) =>
+        /subject.?name|paper.?name|course.?name/i.test(k)
+      );
+      const semKey = Object.keys(row).find((k) => /sem|semester/i.test(k));
+      const yearKey = Object.keys(row).find((k) =>
+        /year|yr|study.?year|academic.?year|class/i.test(k)
+      );
       const emailKey = Object.keys(row).find((k) => /email|mail/i.test(k));
 
       const nameVal =
@@ -232,6 +301,10 @@ export const StudentManager: React.FC<StudentManagerProps> = ({
         subjKey && row[subjKey]
           ? String(row[subjKey]).trim()
           : `${deptVal.substring(0, 2).toUpperCase()}101`;
+      const subjNameVal = subjNameKey && row[subjNameKey] ? String(row[subjNameKey]).trim() : '';
+      const semesterVal = clampInt(semKey ? row[semKey] : undefined, 1, 12, 1);
+      const parsedYear = yearKey ? parseImportedYear(row[yearKey]) : undefined;
+      const yearVal = overrideYear ?? parsedYear ?? 1;
       const emailVal = emailKey && row[emailKey] ? String(row[emailKey]).trim().toLowerCase() : '';
       const randSuffix = Math.random().toString(36).slice(2, 6);
 
@@ -241,9 +314,9 @@ export const StudentManager: React.FC<StudentManagerProps> = ({
         name: nameVal,
         department: deptVal,
         subjectCode: subjVal,
-        subjectName: String(row['Subject Name'] || row['subject_name'] || '').trim(),
-        semester: clampInt(row['Semester'] ?? row['semester'], 1, 12, 1),
-        year: clampInt(row['Year'] ?? row['year'], 1, 8, 1),
+        subjectName: subjNameVal,
+        semester: semesterVal,
+        year: yearVal,
         ...(emailVal ? { email: emailVal } : {}),
       });
     });
@@ -291,6 +364,7 @@ export const StudentManager: React.FC<StudentManagerProps> = ({
       subjectCode: formStudent.subjectCode?.trim() || 'CS101',
       subjectName: formStudent.subjectName?.trim() || '',
       semester: clampInt(formStudent.semester, 1, 12, 1),
+      year: clampInt(formStudent.year, 1, 8, 1),
       ...(formStudent.email?.trim() ? { email: formStudent.email.trim().toLowerCase() } : {}),
     };
 
@@ -348,7 +422,7 @@ export const StudentManager: React.FC<StudentManagerProps> = ({
   };
 
   const handleDownloadTemplate = () => {
-    const templateCSV = `Roll Number,Student Name,Department,Subject Code,Subject Name,Semester,Email\n2026-CS-001,John Doe,Computer Science,CS401,Database Management Systems,6,john.doe@university.edu\n2026-EC-001,Jane Smith,Electronics & Comm,EC401,Digital Signal Processing,6,jane.smith@university.edu\n2026-ME-001,Alex Johnson,Mechanical Engg,ME401,Thermodynamics,6,alex.johnson@university.edu`;
+    const templateCSV = `Roll Number,Student Name,Department,Subject Code,Subject Name,Semester,Year,Email\n2026-CS-001,John Doe,Computer Science,CS401,Database Management Systems,6,3,john.doe@university.edu\n2026-EC-001,Jane Smith,Electronics & Comm,EC401,Digital Signal Processing,6,3,jane.smith@university.edu\n2026-ME-001,Alex Johnson,Mechanical Engg,ME401,Thermodynamics,6,3,alex.johnson@university.edu`;
     const blob = new Blob([templateCSV], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -530,23 +604,94 @@ export const StudentManager: React.FC<StudentManagerProps> = ({
         )}
       </div>
 
-      {/* Database View / Table Section */}
-      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-        <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50/60">
-          <div className="relative w-full sm:w-80">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-            <input
-              type="text"
-              id="input-search-students"
-              placeholder="Search Roll No, Name, Subject, or Email..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-            />
+      {/* CSV / Excel Upload & Student Database Table Card */}
+      <div
+        onDragOver={handleCardDragOver}
+        onDragLeave={handleCardDragLeave}
+        onDrop={handleCardDrop}
+        className={`relative bg-white rounded-xl border-2 transition-colors overflow-hidden ${
+          isDraggingOver
+            ? 'border-blue-500 bg-blue-50/40 border-dashed'
+            : 'border-slate-200 border-solid'
+        }`}
+      >
+        {isDraggingOver && (
+          <div className="absolute inset-0 z-20 bg-blue-600/10 backdrop-blur-[1px] flex flex-col items-center justify-center pointer-events-none">
+            <div className="bg-white border border-blue-200 rounded-xl px-6 py-4 shadow-lg text-center">
+              <Upload className="w-7 h-7 text-blue-600 mx-auto mb-2" />
+              <p className="text-sm font-bold text-slate-900">Drop CSV or Excel file here</p>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {importDefaultYear === 'AUTO'
+                  ? 'Reads Year of Studying automatically from file'
+                  : `Assigns all imported students to ${importDefaultYear} Year`}
+              </p>
+            </div>
+          </div>
+        )}
+
+        <div className="p-4 border-b border-slate-100 flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-slate-50/60">
+          <div className="flex flex-wrap items-center gap-2.5 flex-1">
+            <div className="relative w-full sm:w-64">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                id="input-search-students"
+                placeholder="Search Roll No, Name, Subject..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-9 pr-3 py-1.5 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+              />
+            </div>
+
+            <select
+              id="filter-student-year"
+              aria-label="Filter by Year of Studying"
+              value={selectedYearFilter}
+              onChange={(e) => setSelectedYearFilter(e.target.value)}
+              className="px-2.5 py-1.5 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="ALL">All Years</option>
+              {availableYears.map((yr) => (
+                <option key={yr} value={String(yr)}>
+                  {yr} Year
+                </option>
+              ))}
+            </select>
           </div>
 
-          <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
-            <span className="text-xs text-slate-500 font-medium tabular-nums">
+          <div className="flex flex-wrap items-center gap-2.5 justify-between xl:justify-end">
+            <div className="flex items-center gap-1.5">
+              <label
+                htmlFor="select-import-year"
+                className="text-xs font-medium text-slate-500 whitespace-nowrap"
+              >
+                Upload Year:
+              </label>
+              <select
+                id="select-import-year"
+                value={importDefaultYear}
+                onChange={(e) => setImportDefaultYear(e.target.value)}
+                className="px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="AUTO">Auto from file</option>
+                <option value="1">1 Year</option>
+                <option value="2">2 Year</option>
+                <option value="3">3 Year</option>
+              </select>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isSaving}
+              id="btn-upload-card"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 disabled:opacity-60 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>Upload CSV / Excel</span>
+            </button>
+
+            <span className="text-xs text-slate-500 font-medium tabular-nums whitespace-nowrap">
               {filteredStudents.length} of {students.length} shown
             </span>
             {students.length > 0 && (
@@ -568,15 +713,36 @@ export const StudentManager: React.FC<StudentManagerProps> = ({
             <p className="text-sm font-medium text-slate-600">Loading students from database...</p>
           </div>
         ) : students.length === 0 ? (
-          <div className="py-14 px-4 text-center">
-            <div className="w-12 h-12 bg-blue-50 rounded-xl flex items-center justify-center mx-auto mb-3 text-blue-600 border border-blue-100">
-              <Users className="w-6 h-6" />
+          <div className="py-12 px-4 sm:px-8">
+            <div
+              onClick={() => fileInputRef.current?.click()}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  fileInputRef.current?.click();
+                }
+              }}
+              className="max-w-2xl mx-auto border-2 border-dashed border-slate-300 hover:border-blue-500 bg-slate-50/70 hover:bg-blue-50/40 rounded-xl p-8 text-center transition-colors cursor-pointer"
+            >
+              <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center mx-auto mb-3 text-blue-600">
+                <Upload className="w-6 h-6" />
+              </div>
+              <h3 className="text-base font-semibold text-slate-900">
+                Upload CSV or Excel Student List
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto mt-1">
+                Drag and drop your <span className="font-semibold text-slate-700">.csv</span>,{' '}
+                <span className="font-semibold text-slate-700">.xlsx</span>, or{' '}
+                <span className="font-semibold text-slate-700">.xls</span> file here, or click to browse.
+              </p>
+              <p className="text-[11px] text-slate-500 mt-3 font-mono bg-white border border-slate-200 rounded-lg px-3 py-1.5 inline-block">
+                Roll Number · Student Name · Department · Year · Subject Code · Semester · Email
+              </p>
             </div>
-            <h3 className="text-base font-semibold text-slate-900">No Students in Database</h3>
-            <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto mt-1 mb-5">
-              Upload a CSV or Excel spreadsheet, add candidates manually, or load a 100-student sample dataset across 4 branches.
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
+
+            <div className="flex flex-wrap items-center justify-center gap-2.5 mt-5">
               <button
                 type="button"
                 onClick={handleLoadDemo}
@@ -594,7 +760,7 @@ export const StudentManager: React.FC<StudentManagerProps> = ({
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg cursor-pointer transition-colors"
               >
                 <Upload className="w-4 h-4" />
-                <span>Upload CSV / Excel</span>
+                <span>Browse File</span>
               </button>
             </div>
           </div>
@@ -602,7 +768,7 @@ export const StudentManager: React.FC<StudentManagerProps> = ({
           <div className="py-12 px-4 text-center">
             <p className="text-sm font-medium text-slate-700">No matching students found</p>
             <p className="text-xs text-slate-500 mt-1">
-              Try adjusting your search query or switching department filters.
+              Try adjusting your search query, year filter, or department filter.
             </p>
           </div>
         ) : (
@@ -612,8 +778,9 @@ export const StudentManager: React.FC<StudentManagerProps> = ({
                 <tr>
                   <th className="py-2.5 px-3">#</th>
                   <th className="py-2.5 px-3">Roll Number</th>
-                  <th className="py-2.5 px-3">Candidate Name</th>
+                  <th className="py-2.5 px-3">Student Name</th>
                   <th className="py-2.5 px-3">Department</th>
+                  <th className="py-2.5 px-3">Year / Class</th>
                   <th className="py-2.5 px-3">Subject</th>
                   <th className="py-2.5 px-3 text-center">Sem</th>
                   <th className="py-2.5 px-3 text-right">Actions</th>
@@ -622,6 +789,7 @@ export const StudentManager: React.FC<StudentManagerProps> = ({
               <tbody className="divide-y divide-slate-100 text-slate-800">
                 {filteredStudents.map((student, idx) => {
                   const colors = getDepartmentColor(student.department);
+                  const currentYear = parseStudyYear(student.year) ?? '';
                   return (
                     <tr key={student.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="py-2.5 px-3 text-slate-400 font-mono text-xs tabular-nums">
@@ -646,6 +814,9 @@ export const StudentManager: React.FC<StudentManagerProps> = ({
                           <span className={`w-2 h-2 rounded-full shrink-0 ${colors.badgeBg}`}></span>
                           <span>{student.department}</span>
                         </span>
+                      </td>
+                      <td className="py-2.5 px-3 font-medium text-slate-600 tabular-nums whitespace-nowrap">
+                        {currentYear ? `${currentYear} Year` : '—'}
                       </td>
                       <td className="py-2.5 px-3">
                         <div className="font-mono text-xs font-semibold text-slate-700">
@@ -805,18 +976,38 @@ export const StudentManager: React.FC<StudentManagerProps> = ({
                 </div>
               </div>
 
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Subject Name
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Database Systems"
+                  value={formStudent.subjectName || ''}
+                  onChange={(e) => setFormStudent({ ...formStudent, subjectName: e.target.value })}
+                  className="w-full px-3 py-1.5 text-xs sm:text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                />
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Subject Name
+                    Year of Studying *
                   </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Database Systems"
-                    value={formStudent.subjectName || ''}
-                    onChange={(e) => setFormStudent({ ...formStudent, subjectName: e.target.value })}
-                    className="w-full px-3 py-1.5 text-xs sm:text-sm border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                  />
+                  <select
+                    id="select-student-modal-year"
+                    value={String(parseStudyYear(formStudent.year) ?? 1)}
+                    onChange={(e) =>
+                      setFormStudent({ ...formStudent, year: Number(e.target.value) })
+                    }
+                    className="w-full px-3 py-1.5 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  >
+                    {[1, 2, 3, 4, 5, 6, 7, 8].map((yr) => (
+                      <option key={yr} value={String(yr)}>
+                        {formatStudyYear(yr)}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">

@@ -56,6 +56,34 @@ function clampInt(val: unknown, min: number, max: number): number | undefined {
   return Math.max(min, Math.min(max, rounded));
 }
 
+export function parseStudyYear(raw: unknown): number | undefined {
+  if (raw === undefined || raw === null || raw === '') return undefined;
+  if (typeof raw === 'number') {
+    if (!Number.isFinite(raw)) return undefined;
+    const rounded = Math.round(raw);
+    return rounded >= BLUEPRINT_LIMITS.student.year.min && rounded <= BLUEPRINT_LIMITS.student.year.max
+      ? rounded
+      : undefined;
+  }
+  const str = String(raw).trim();
+  const match = str.match(/(\d+)/);
+  if (!match) return undefined;
+  const num = Number.parseInt(match[1], 10);
+  if (!Number.isFinite(num)) return undefined;
+  return num >= BLUEPRINT_LIMITS.student.year.min && num <= BLUEPRINT_LIMITS.student.year.max
+    ? num
+    : undefined;
+}
+
+export function formatStudyYear(year?: number | string | null): string {
+  const num = parseStudyYear(year);
+  if (!num) return '';
+  if (num === 1) return '1st Year';
+  if (num === 2) return '2nd Year';
+  if (num === 3) return '3rd Year';
+  return `${num}th Year`;
+}
+
 function truncate(val: string, max: number): string {
   return val.trim().slice(0, max);
 }
@@ -223,6 +251,7 @@ export interface PublishedAllocationPayload {
   rollNo: string;
   studentName: string;
   department: string;
+  year?: number;
   subjectCode: string;
   subjectName?: string;
   roomId: string;
@@ -249,6 +278,7 @@ export function sanitizeAllocationForFirestore(
     rollNo: string;
     studentName: string;
     department: string;
+    year?: string | number;
     subjectCode: string;
     subjectName?: string;
     roomId: string;
@@ -292,6 +322,8 @@ export function sanitizeAllocationForFirestore(
   const rollKey = toRollKey(payload.rollNo);
   if (rollKey && BLUEPRINT_LIMITS.rollKey.pattern.test(rollKey)) payload.rollKey = rollKey;
   if (input.subjectName) payload.subjectName = truncate(input.subjectName, BLUEPRINT_LIMITS.student.subjectName.maxLength);
+  const year = parseStudyYear(input.year);
+  if (year !== undefined) payload.year = year;
   if (input.building) payload.building = truncate(input.building, BLUEPRINT_LIMITS.room.building.maxLength);
   if (input.floor) payload.floor = truncate(input.floor, BLUEPRINT_LIMITS.room.floor.maxLength);
 
@@ -304,6 +336,7 @@ export interface PublicAllocationPayload {
   rollNo: string;
   studentName: string;
   department: string;
+  year?: number;
   subjectCode: string;
   subjectName?: string;
   roomId: string;
@@ -345,6 +378,7 @@ export function sanitizePublicAllocationForFirestore(
     examTime: source.examTime,
     academicSession: source.academicSession,
   };
+  if (source.year !== undefined) payload.year = source.year;
   if (source.subjectName) payload.subjectName = source.subjectName;
   if (source.building) payload.building = source.building;
   if (source.floor) payload.floor = source.floor;

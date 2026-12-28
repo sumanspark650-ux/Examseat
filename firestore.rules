@@ -124,7 +124,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'id', 'ownerId', 'studentId', 'studentEmail', 'rollKey', 'claimedByUid',
-          'rollNo', 'studentName', 'department', 'subjectCode', 'subjectName',
+          'rollNo', 'studentName', 'department', 'year', 'subjectCode', 'subjectName',
           'roomId', 'roomName', 'building', 'floor', 'row', 'col', 'seatIndex',
           'benchNumber', 'seatLabel', 'deskCode', 'examTitle', 'examDate',
           'examTime', 'academicSession', 'publishedAt'
@@ -139,6 +139,7 @@ service cloud.firestore {
         && data.rollNo is string && data.rollNo.size() >= 1 && data.rollNo.size() <= 64
         && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
         && data.department is string && data.department.size() >= 1 && data.department.size() <= 100
+        && (!('year' in data) || (data.year is int && data.year >= 1 && data.year <= 8))
         && data.subjectCode is string && data.subjectCode.size() >= 1 && data.subjectCode.size() <= 40
         && (!('subjectName' in data) || (data.subjectName is string && data.subjectName.size() <= 150))
         && isValidId(data.roomId)
@@ -166,7 +167,7 @@ service cloud.firestore {
           'examTime', 'academicSession', 'publishedAt'
         ])
         && data.keys().hasOnly([
-          'id', 'ownerId', 'rollNo', 'studentName', 'department', 'subjectCode',
+          'id', 'ownerId', 'rollNo', 'studentName', 'department', 'year', 'subjectCode',
           'subjectName', 'roomId', 'roomName', 'building', 'floor', 'row', 'col',
           'seatIndex', 'benchNumber', 'seatLabel', 'deskCode', 'examTitle',
           'examDate', 'examTime', 'academicSession', 'publishedAt'
@@ -177,6 +178,7 @@ service cloud.firestore {
         && data.rollNo is string && data.rollNo.size() >= 1 && data.rollNo.size() <= 64
         && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
         && data.department is string && data.department.size() >= 1 && data.department.size() <= 100
+        && (!('year' in data) || (data.year is int && data.year >= 1 && data.year <= 8))
         && data.subjectCode is string && data.subjectCode.size() >= 1 && data.subjectCode.size() <= 40
         && (!('subjectName' in data) || (data.subjectName is string && data.subjectName.size() <= 150))
         && isValidId(data.roomId)
@@ -382,7 +384,7 @@ service cloud.firestore {
             && incoming().publishedAt == request.time
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'studentId', 'studentEmail', 'rollKey', 'claimedByUid', 'rollNo',
-              'studentName', 'department', 'subjectCode', 'subjectName', 'roomId',
+              'studentName', 'department', 'year', 'subjectCode', 'subjectName', 'roomId',
               'roomName', 'building', 'floor', 'row', 'col', 'seatIndex',
               'benchNumber', 'seatLabel', 'deskCode', 'examTitle', 'examDate',
               'examTime', 'academicSession', 'publishedAt'
@@ -425,7 +427,7 @@ service cloud.firestore {
         && incoming().ownerId == existing().ownerId
         && incoming().publishedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
-          'rollNo', 'studentName', 'department', 'subjectCode', 'subjectName',
+          'rollNo', 'studentName', 'department', 'year', 'subjectCode', 'subjectName',
           'roomId', 'roomName', 'building', 'floor', 'row', 'col', 'seatIndex',
           'benchNumber', 'seatLabel', 'deskCode', 'examTitle', 'examDate',
           'examTime', 'academicSession', 'publishedAt'

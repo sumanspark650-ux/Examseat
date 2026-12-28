@@ -375,6 +375,8 @@ export default function App() {
       return (
         <StudentPortalView
           initialSelectedSeatId={studentSessionSeat.id}
+          restrictedDepartment={studentSessionSeat.department}
+          restrictedYear={studentSessionSeat.year ?? null}
           onGuestSignOut={() => setStudentSessionSeat(null)}
         />
       );

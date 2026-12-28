@@ -40,6 +40,7 @@ export interface PublicSeatRecord {
   rollNo: string;
   studentName: string;
   department: string;
+  year?: number;
   subjectCode: string;
   subjectName?: string;
   roomId: string;
@@ -507,6 +508,7 @@ export async function publishAllocations(
           rollNo: a.student.rollNo,
           studentName: a.student.name,
           department: a.student.department,
+          year: a.student.year,
           subjectCode: a.student.subjectCode,
           subjectName: a.student.subjectName,
           roomId: a.roomId,
@@ -615,6 +617,7 @@ function mapPublicAllocationDoc(id: string, data: Record<string, unknown>): Publ
     rollNo: String(data.rollNo ?? ''),
     studentName: String(data.studentName ?? ''),
     department: String(data.department ?? ''),
+    ...(data.year !== undefined && Number.isFinite(Number(data.year)) ? { year: Number(data.year) } : {}),
     subjectCode: String(data.subjectCode ?? ''),
     ...(data.subjectName ? { subjectName: String(data.subjectName) } : {}),
     roomId: String(data.roomId ?? ''),
@@ -675,6 +678,7 @@ export async function syncPublicAllotments(
           rollNo: a.rollNo,
           studentName: a.studentName,
           department: a.department,
+          ...(a.year !== undefined ? { year: a.year } : {}),
           subjectCode: a.subjectCode,
           ...(a.subjectName ? { subjectName: a.subjectName } : {}),
           roomId: a.roomId,
@@ -711,6 +715,7 @@ function mapAllocationDoc(id: string, data: Record<string, unknown>): PublishedS
     rollNo: String(data.rollNo ?? ''),
     studentName: String(data.studentName ?? ''),
     department: String(data.department ?? ''),
+    ...(data.year !== undefined && Number.isFinite(Number(data.year)) ? { year: Number(data.year) } : {}),
     subjectCode: String(data.subjectCode ?? ''),
     ...(data.subjectName ? { subjectName: String(data.subjectName) } : {}),
     roomId: String(data.roomId ?? ''),

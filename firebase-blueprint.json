@@ -272,6 +272,10 @@
           "minLength": 1,
           "maxLength": 100
         },
+        "year": {
+          "type": "integer",
+          "description": "Academic year of studying (1 to 8)."
+        },
         "subjectCode": {
           "type": "string",
           "description": "Subject code.",
@@ -514,6 +518,10 @@
           "description": "Student department.",
           "minLength": 1,
           "maxLength": 100
+        },
+        "year": {
+          "type": "integer",
+          "description": "Academic year of studying (1 to 8)."
         },
         "subjectCode": {
           "type": "string",
