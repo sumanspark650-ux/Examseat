@@ -202,13 +202,13 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
             id="btn-back-to-portal"
             onClick={closeAdminLoginPage}
             disabled={isSigningIn}
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-slate-200 hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-white hover:text-sky-100 drop-shadow-[0_1px_2px_rgba(2,44,82,0.45)] transition-colors cursor-pointer disabled:opacity-50"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back to Portal</span>
           </button>
 
-          <div className="bg-white/95 backdrop-blur-md rounded-2xl border border-white/25 shadow-2xl shadow-blue-950/50 p-8 space-y-6">
+          <div className="bg-white/95 backdrop-blur-md rounded-2xl border border-white/60 shadow-2xl shadow-sky-950/25 p-8 space-y-6">
             <div className="text-center space-y-3">
               <div className="flex justify-center">
                 <SmartStudentLogo className="w-11 h-11" />
@@ -351,7 +351,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
             </form>
           </div>
 
-          <p className="text-center text-xs text-slate-300/80">
+          <p className="text-center text-xs font-medium text-white/95 drop-shadow-[0_1px_2px_rgba(2,44,82,0.45)]">
             Email &amp; Password only · Authorized Admin account required
           </p>
         </div>
@@ -369,13 +369,13 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
             id="btn-back-to-portal-student"
             onClick={closeStudentLoginPage}
             disabled={studentLoading}
-            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-slate-200 hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-white hover:text-sky-100 drop-shadow-[0_1px_2px_rgba(2,44,82,0.45)] transition-colors cursor-pointer disabled:opacity-50"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back to Portal</span>
           </button>
 
-          <div className="bg-white/95 backdrop-blur-md rounded-2xl border border-white/25 shadow-2xl shadow-blue-950/50 p-8 space-y-6">
+          <div className="bg-white/95 backdrop-blur-md rounded-2xl border border-white/60 shadow-2xl shadow-sky-950/25 p-8 space-y-6">
             <div className="text-center space-y-3">
               <div className="flex justify-center">
                 <SmartStudentLogo className="w-11 h-11" />
@@ -563,7 +563,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
             </form>
           </div>
 
-          <p className="text-center text-xs text-slate-300/80">
+          <p className="text-center text-xs font-medium text-white/95 drop-shadow-[0_1px_2px_rgba(2,44,82,0.45)]">
             Student Name, Roll Number, Department &amp; Year lookup · Published seat allotments
           </p>
         </div>
@@ -576,29 +576,18 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
       <AnimatedBackground variant="portal" />
       <div className="max-w-4xl w-full space-y-10">
         {/* Brand Intro */}
-        <div className="perspective-scene text-center space-y-4">
-          <div className="relative flex justify-center items-center py-2">
-            {/* Soft cyan orbital halo ring */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute w-24 h-24 rounded-full border border-cyan-400/55 shadow-[0_0_24px_rgba(34,211,238,0.35)] animate-orbit-ring"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute w-16 h-16 rounded-full bg-cyan-400/20 blur-xl"
-            />
-            <div className="animate-logo-3d relative drop-shadow-[0_10px_24px_rgba(14,165,233,0.45)]">
-              <SmartStudentLogo className="w-12 h-12" />
-            </div>
+        <div className="text-center space-y-4">
+          <div className="flex justify-center items-center py-2">
+            <SmartStudentLogo className="w-12 h-12 drop-shadow-[0_4px_12px_rgba(2,44,82,0.3)]" />
           </div>
 
           <div className="space-y-2.5">
-            <h1 className="animate-title-3d text-3xl sm:text-4xl font-bold tracking-tight text-balance">
-              <span className="animate-title-shimmer">Exam Seat Allotment</span>
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white text-balance drop-shadow-[0_2px_8px_rgba(2,44,82,0.4)]">
+              Exam Seat Allotment
             </h1>
             <div
               aria-hidden="true"
-              className="mx-auto h-px w-52 sm:w-64 bg-gradient-to-r from-transparent via-cyan-300/90 to-transparent shadow-[0_0_16px_rgba(56,224,255,0.75)] animate-horizon-pulse"
+              className="mx-auto h-px w-52 sm:w-64 bg-gradient-to-r from-transparent via-white/75 to-transparent"
             />
           </div>
         </div>
@@ -685,7 +674,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
           </PortalCard3D>
         </div>
 
-        <p className="text-center text-xs text-slate-300/80">
+        <p className="text-center text-xs font-medium text-white/95 drop-shadow-[0_1px_2px_rgba(2,44,82,0.45)]">
           Role-based access control · Published hall, bench, and seat details
         </p>
       </div>
