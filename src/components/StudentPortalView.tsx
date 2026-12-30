@@ -8,7 +8,6 @@ import {
   GraduationCap,
   LogOut,
   MapPin,
-  Printer,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -64,14 +63,6 @@ const HallTicketCard: React.FC<{ seat: PublicSeatRecord }> = ({ seat }) => (
           <p className="text-xs text-slate-300 mt-0.5">{seat.academicSession}</p>
         )}
       </div>
-      <button
-        type="button"
-        onClick={() => window.print()}
-        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-white/10 hover:bg-white/20 text-white rounded-lg transition-colors cursor-pointer self-start sm:self-auto whitespace-nowrap print:hidden"
-      >
-        <Printer className="w-4 h-4" />
-        <span>Print Hall Ticket</span>
-      </button>
     </div>
 
     {/* Seat Highlight Banner */}

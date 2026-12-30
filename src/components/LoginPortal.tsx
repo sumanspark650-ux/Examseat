@@ -625,7 +625,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
 
               <h2 className="text-xl font-bold text-white tracking-tight">Admin Login</h2>
               <p className="text-sm text-slate-200/90 mt-2 leading-relaxed">
-                Manage student rosters, import CSV or Excel lists, configure exam rooms, generate anti-malpractice seating plans, and publish seats.
+                Manage student records, upload student data, configure examination halls, generate seating arrangements, and publish seat allotment results.
               </p>
             </div>
 
@@ -656,7 +656,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
 
               <h2 className="text-xl font-bold text-white tracking-tight">Student Login</h2>
               <p className="text-sm text-slate-200/90 mt-2 leading-relaxed">
-                Enter your Student Name, Roll Number, Department, and Year of Studying to view your assigned exam hall, desk code, bench number, seat number, and printable hall ticket.
+                Access your examination seat details, view your assigned hall and room, check your bench and seat number, and download your hall ticket.
               </p>
             </div>
 
@@ -673,10 +673,6 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onStudentLoginSuccess 
             </button>
           </PortalCard3D>
         </div>
-
-        <p className="text-center text-xs font-medium text-white/95 drop-shadow-[0_1px_2px_rgba(2,44,82,0.45)]">
-          Role-based access control · Published hall, bench, and seat details
-        </p>
       </div>
     </div>
   );
